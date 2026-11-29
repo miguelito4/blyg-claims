@@ -212,6 +212,10 @@ async function main() {
   claims.sort((a, b) => rank[a.status] - rank[b.status] || a.by.localeCompare(b.by));
   await writeFile(OUT, JSON.stringify({ at: new Date().toISOString(), scanned: list.length - skipped.length, skipped, blygs, claims }));
   console.log(`${OUT}: ${claims.length} claims on ${blygs.length} of ${list.length} blygs${skipped.length ? `, ${skipped.length} skipped` : ''}`);
+  // Who is claiming, for the run log: each claim's blyg, first pin and statement.
+  for (const c of [...claims].sort((a, b) => (a.pinnedAt ?? '').localeCompare(b.pinnedAt ?? ''))) {
+    console.log(`  ${c.origin}  ${c.pinnedAt ?? 'unpinned'}  ${c.status}  ${c.claim.slice(0, 80)}`);
+  }
   process.exit(0);
 }
 
