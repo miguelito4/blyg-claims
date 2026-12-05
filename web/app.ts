@@ -235,7 +235,8 @@ function draft(): Draft {
   const opts = S.pick === 'one' && S.shape === 'choice' ? withCatchAll(S.options) : S.options;
   return {
     shape: S.shape ?? 'binary',
-    statement: S.statement,
+    // A premise is written to follow "because I expect"; as a claim of its own it starts a sentence (but leave "iPhone" alone).
+    statement: S.premise ? S.statement.trim().replace(/^[a-z](?![A-Z])/, (c) => c.toUpperCase()) : S.statement,
     resolvesBy: S.resolvesBy,
     probability: S.probability / 100,
     pick: S.pick,
