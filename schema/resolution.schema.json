@@ -2,13 +2,37 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/miguelito4/blyg-claims/schema/resolution.schema.json",
   "title": "Blygger resolution block",
-  "description": "The JSON inside a fenced `resolution` block, added in a later version of the claim's item (or in another item that responds to it).",
+  "description": "The JSON inside a fenced `resolution` block, added in a later version of the claim's item (or in the same post as the claim, off a blyg). See FORMAT.md \u00a76.",
   "type": "object",
-  "required": ["outcome"],
+  "required": [
+    "outcome"
+  ],
   "properties": {
     "outcome": {
-      "description": "true or false; \"void\" when the criteria could not be applied.",
-      "oneOf": [{ "type": "boolean" }, { "const": "void" }]
+      "description": "\"void\" for any shape (can't be decided, or voids_if happened). binary: true or false. choice with pick one: the winning label. choice with set or order: the labels that made it, or the actual top `size` in order. quantity: the true value.",
+      "oneOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "const": "void"
+        },
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        {
+          "type": "number"
+        }
+      ]
     },
     "resolved_at": {
       "type": "string",
@@ -17,15 +41,31 @@
     },
     "evidence": {
       "type": "array",
-      "items": { "type": "string", "minLength": 1 },
-      "description": "URLs or citations supporting the outcome. Recommended."
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "URLs or citations supporting the outcome. Recommended unless the outcome is void."
     },
-    "note": { "type": "string" },
+    "note": {
+      "type": "string",
+      "minLength": 1
+    },
     "reveal": {
       "type": "object",
-      "description": "Commit-reveal: the salt and the claim text whose sha256 matches the claim's `commit`.",
-      "required": ["salt", "text"],
-      "properties": { "salt": { "type": "string" }, "text": { "type": "string" } }
+      "description": "Reserved for commit-reveal: the salt and the claim text whose sha256 matches the claim's `commit`. Not yet verified by the reference implementation.",
+      "required": [
+        "salt",
+        "text"
+      ],
+      "properties": {
+        "salt": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      }
     }
   },
   "additionalProperties": true
