@@ -12,7 +12,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { BlygReader } from '../src/fetch.ts';
 import { groupKeys, reference } from '../src/group.ts';
 import { collect } from '../src/collect.ts';
-import { classify, sortedFor, type DomainLedger } from '../src/topics.ts';
+import { classify, sortedFor, TAXONOMY, type DomainLedger } from '../src/topics.ts';
 import { blocksIn, parseFeed, readSources, seenKey, witness, type Seen, type Source, type Tier } from '../src/sources.ts';
 import { parseContent } from '../extension/ui/core/parse.ts';
 import { shapeOf } from '../extension/ui/core/shapes.ts';
@@ -312,11 +312,20 @@ async function main() {
   const claims = [...byPage.values()];
   // Topics: kept in the ledger once sorted; new claims sorted by a model when there's a key.
   let ledger: DomainLedger = {};
-  if (TOPICS_AT) { try { ledger = JSON.parse(await readFile(TOPICS_AT, 'utf8')) as DomainLedger; } catch { ledger = {}; } }
+  // A ledger from an older set of domains is set aside, so every claim is sorted again.
+  if (TOPICS_AT) {
+    try {
+      const file = JSON.parse(await readFile(TOPICS_AT, 'utf8')) as { taxonomy?: number; claims?: DomainLedger };
+      ledger = file.taxonomy === TAXONOMY && file.claims ? file.claims : {};
+    } catch { ledger = {}; }
+  }
   const key = process.env.ANTHROPIC_API_KEY;
   if (key && TOPICS_AT) console.log(`topics: ${await classify(claims.map((c) => c.claim), ledger, key)} newly sorted`);
   for (const c of claims) { const s = sortedFor(c.claim, ledger); c.topics = [s.domain]; c.own = s.own; }
-  if (TOPICS_AT) await writeFile(TOPICS_AT, JSON.stringify(ledger, Object.keys(ledger).sort(), 1) + '\n');
+  if (TOPICS_AT) {
+    const claimsSorted = Object.fromEntries(Object.keys(ledger).sort().map((k) => [k, ledger[k]]));
+    await writeFile(TOPICS_AT, JSON.stringify({ taxonomy: TAXONOMY, claims: claimsSorted }, null, 1) + '\n');
+  }
   if (!claims.length) throw new Error('no claims found');
   const keys = groupKeys(claims.map((c) => ({ origin: c.origin, id: c.id, forkedFrom: c.forkedFrom })));
   claims.forEach((c, i) => (c.group = keys[i]));
