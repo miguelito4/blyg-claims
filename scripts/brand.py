@@ -72,7 +72,7 @@ FACES = (
 def card(statement: str, sure: str, by: str, year: str, check: str) -> str:
     return f"""
 <div style="position:absolute;right:64px;top:92px;width:470px;padding:28px;border-radius:28px;background:{SURFACE};border:3px solid {INK};box-shadow:16px 16px 0 {INK};transform:rotate(-2deg);color:{PAPER};display:flex;flex-direction:column;gap:18px">
-  <div style="display:flex;justify-content:space-between;font-size:17px"><b style="font-family:'Space Grotesk'">New claim</b><span style="color:{MUTED}">● your-blyg.com/blyg</span></div>
+  <div style="display:flex;justify-content:space-between;font-size:17px"><b style="font-family:'Space Grotesk'">New claim</b><span style="color:{MUTED}">● checkable by anyone</span></div>
   <div style="padding:18px;border-radius:16px;background:{INK};border:1px solid {LINE}">
     <div style="font:500 13px 'JetBrains Mono';letter-spacing:.1em;color:{MUTED}">WHAT WILL HAPPEN?</div>
     <div style="margin-top:8px;font:600 27px/1.15 'Space Grotesk'">{statement}</div>
@@ -118,19 +118,19 @@ EXPLORE_ROWS = "".join(
 PAGES = {
     "og-home": page(
         "Forecasts you can't take back",
-        "Say it.<br>Pin it.<br>Get scored.",
-        "Make a forecast anyone can check, pinned on your own blyg.",
+        "Say it.<br>Post it.<br>Get scored.",
+        "Make a forecast anyone can check. Post it anywhere; Blyggi keeps score.",
         card("Alabama wins this year's Iron Bowl", "65%", "Nov 29", "2026", "the final score"),
     ),
     "og-new": page(
         "Make a claim",
         "Forecasts anyone<br>can check.",
-        "Plain words in. A pinned, checkable claim out, on your own blyg.",
+        "Plain words in. A checkable claim out, for wherever you write.",
         card("Renewables make more than 36% of the world's electricity in 2027", "60%", "Jun 30", "2028", "Ember data"),
         size=76,
     ),
     "og-explore": page(
-        "Read from public blygs",
+        "Read from blygs and the open web",
         "Every claim,<br>on the record.",
         "",
         f'<div style="position:absolute;right:56px;top:96px;width:500px;padding:22px 28px;border-radius:28px;background:{INK};border:3px solid {INK};box-shadow:16px 16px 0 rgba(11,11,10,.35)">{EXPLORE_ROWS}</div>',

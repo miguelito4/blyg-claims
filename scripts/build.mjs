@@ -46,10 +46,10 @@ for (const dir of SOURCES) {
 // description and image; crawlers don't follow the /new/ and /record/
 // redirects, so those pages carry the tags too.
 const PAGES = {
-  home: { path: '/', title: 'Blyggi: say it, pin it, get scored', desc: 'Make a forecast anyone can check, pinned on your own blyg. Your track record builds in public, claim by claim.', image: 'og-home.png' },
-  new: { path: '/new/', title: 'Make a claim · Blyggi', desc: 'Write a forecast in plain words. Blyggi makes it checkable, then publishes and pins it on your own blyg.', image: 'og-new.png' },
-  explore: { path: '/explore/', title: 'Explore claims · Blyggi', desc: 'Every forecast pinned on a public blyg: what people said, how sure they were, when it comes due and how it turned out.', image: 'og-explore.png' },
-  record: { path: '/record/', title: 'Track record · Blyggi', desc: 'Every pinned claim on a blyg, scored when it resolves. Read from public files, so anyone can check it.', image: 'og-record.png' },
+  home: { path: '/', title: 'Blyggi: say it, post it, get scored', desc: 'Make a forecast anyone can check. Post it wherever you write, and Blyggi keeps your track record in public, claim by claim.', image: 'og-home.png' },
+  new: { path: '/new/', title: 'Make a claim · Blyggi', desc: 'Write a forecast in plain words. Blyggi makes it checkable; post it anywhere you write, or publish and pin it on your blyg.', image: 'og-new.png' },
+  explore: { path: '/explore/', title: 'Explore claims · Blyggi', desc: 'Forecasts from blogs, newsletters and blygs: what people said, how sure they were, when it comes due and how it turned out.', image: 'og-explore.png' },
+  record: { path: '/record/', title: 'Track record · Blyggi', desc: 'A forecaster\'s claims, scored when they resolve. Read from public files, so anyone can check it.', image: 'og-record.png' },
 };
 const esc = (t) => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 const head = (key, theme = '#D4FF3A') => {

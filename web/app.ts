@@ -438,14 +438,15 @@ function stepCancel(): string {
 }
 
 function render(): void {
+  // Connecting a blyg is offered where it matters, at the publish step; the header only shows a live connection.
   const top = conn
     ? `<span class="dot"></span>${h(conn.origin.replace(/^https?:\/\//, ''))} <button type="button" class="link" data-disconnect>Disconnect</button>`
-    : `<form data-connect class="connect"><input type="text" name="blyg" placeholder="your blyg, e.g. example.com/blyg" value="${h(blygInput)}" aria-label="Your blyg's address"><button type="submit">Connect</button></form>`;
+    : '';
   const tabs = `<nav class="tabs" aria-label="Views"><button type="button" data-view="new" aria-pressed="${view === 'new'}">New claim</button>${conn ? `<button type="button" data-view="mine" aria-pressed="${view === 'mine'}">Your claims</button>` : ''}<button type="button" data-view="record" aria-pressed="${view === 'record'}">Track record</button></nav>`;
   app.innerHTML = `<header><div class="brand">Blyggi</div><div class="conn">${top}</div></header>
     ${tabs}
     ${notice ? `<div class="notice ${notice.kind}" role="status">${notice.kind === 'ok' && published ? `${h(notice.text)} <a href="${h(published.url)}" target="_blank" rel="noopener">See it on your blyg ↗</a>` : h(notice.text)}</div>` : ''}
-    <main>${view === 'record' ? renderRecord() : view === 'mine' && conn ? renderMine() : `<div class="intro"><h1>Make a forecast anyone can check.</h1><p>Your claim is published and pinned on your own blyg. This page keeps nothing.</p></div>
+    <main>${view === 'record' ? renderRecord() : view === 'mine' && conn ? renderMine() : `<div class="intro"><h1>Make a forecast anyone can check.</h1><p>Write it here, post it wherever you write, and Blyggi keeps score. This page keeps nothing.</p></div>
     ${fork ? forkIntro() + forkWhat() + stepSure() + '<div id="derived"></div>' : stepKind() + (S.shape ? (S.premise ? stepPremise() : stepWhat()) + stepHow() + stepWhen() + stepSure() + stepCancel() + '<div id="derived"></div>' : '')}`}
     </main>`;
   if (view === 'new') refresh();
@@ -471,12 +472,23 @@ function refresh(): void {
       <p class="muted">${claim.resolves_by ? `By ${h(claim.resolves_by)}` : 'No date yet'}${claim.criteria ? ` · ${h(claim.criteria)}` : ''}</p>
       ${claim.voids_if ? `<p class="muted">Cancelled if: ${h(claim.voids_if)}</p>` : ''}
     </div>
-    <div class="actions">
-      ${conn ? `<button type="button" class="primary" data-publish${stops.length || busy ? ' disabled' : ''}>${busy ? 'Publishing…' : `Publish and pin to ${h(conn.origin.replace(/^https?:\/\//, ''))}`}</button>`
-        : `<p class="hint">Connect your blyg at the top to publish and pin it. <b>No blyg?</b> Copy the block, post it anywhere public (a blog, Substack, a gist) as a code block, then <a href="${SUBMIT}" target="_blank" rel="noopener">send Blyggi the link</a>. It counts from the day Blyggi first sees it.</p>`}
+    ${conn ? `<div class="actions">
+      <button type="button" class="primary" data-publish${stops.length || busy ? ' disabled' : ''}>${busy ? 'Publishing…' : `Publish and pin to ${h(conn.origin.replace(/^https?:\/\//, ''))}`}</button>
       <button type="button" data-copy${stops.length ? ' disabled' : ''}>Copy the block</button>
       <button type="button" class="link" data-json>${S.showJson ? 'Hide' : 'Show'} what gets published</button>
-    </div>
+    </div>` : `<div class="where">
+      <h3>Where will you post it?</h3>
+      <div class="paths">
+        <div class="path"><b>Anywhere you write</b>
+          <ol><li><button type="button" data-copy${stops.length ? ' disabled' : ''}>Copy the claim</button></li>
+          <li>Paste it into a public post (your blog, Substack, a gist) and publish.</li>
+          <li><a href="${SUBMIT}" target="_blank" rel="noopener">Send Blyggi the link</a>. It counts from the day Blyggi first sees it.</li></ol></div>
+        <div class="path"><b>On your blyg</b> <span class="pill">strongest</span>
+          <p class="hint">Blyggi publishes it in one click and pins it with a content hash, so not even you can quietly change it. A blyg is a blog on <a href="https://blygger.org" target="_blank" rel="noopener">Blygger</a>, an open writing protocol.</p>
+          <form data-connect class="connect"><input type="text" name="blyg" placeholder="your blyg, e.g. example.com/blyg" value="${h(blygInput)}" aria-label="Your blyg's address"><button type="submit">Connect</button></form></div>
+      </div>
+      <button type="button" class="link" data-json>${S.showJson ? 'Hide' : 'Show'} what gets published</button>
+    </div>`}
     ${S.showJson ? `<pre>${h(finalMarkdown())}</pre>` : ''}</section>`;
   const sum = document.getElementById('sum');
   if (sum && S.shape === 'choice') {
@@ -619,8 +631,8 @@ function calibrationChart(r: TrackRecord): string {
 function renderRecord(): string {
   const form = `<form data-record class="connect wide"><input type="text" name="blyg" placeholder="any blyg, e.g. caseyjr.org/blyg" value="${h(recordInput)}" aria-label="A blyg's address"><button type="submit">Show track record</button></form>`;
   if (recordState === 'loading') return `<div class="intro"><h1>Track record</h1></div>${form}<p class="loading">Reading ${h(recordInput)}… ${h(recordProgress)}</p>`;
-  if (recordState === 'error') return `<div class="intro"><h1>Track record</h1></div>${form}<p class="notice error">Couldn't read that blyg. Check the address.</p>`;
-  if (!record) return `<div class="intro"><h1>Track record</h1><p>Anyone's claims and how they turned out, read from their blyg's public files.</p></div>${form}`;
+  if (recordState === 'error') return `<div class="intro"><h1>Track record</h1></div>${form}<p class="notice error">Couldn't read that blyg. Check the address. Forecasts posted elsewhere are on <a href="/explore/?tab=records">Explore</a>.</p>`;
+  if (!record) return `<div class="intro"><h1>Track record</h1><p>Anyone's claims and how they turned out, read from their blyg's public files. Not on a blyg? Every forecaster Blyggi reads is on <a href="/explore/?tab=records">Explore</a>.</p></div>${form}`;
   const r = record;
   const n = (st: string) => r.claims.filter((c) => c.status === st).length;
   const pinned = r.claims.filter((c) => c.pinnedVersion !== null && c.hashOk).length;
@@ -819,7 +831,7 @@ app.addEventListener('click', async (e) => {
     const text = finalMarkdown();
     try {
       await navigator.clipboard.writeText(text);
-      notice = { kind: 'ok', text: conn ? 'Copied. Paste it into a new item on any blyg, publish, and pin that version.' : 'Copied. Post it anywhere public as a code block, then send Blyggi the link (the link is under the buttons).' };
+      notice = { kind: 'ok', text: conn ? 'Copied. Paste it into a new item on any blyg, publish, and pin that version.' : 'Copied. Paste it into a public post, publish, then send Blyggi the link (step 3).' };
     } catch {
       S.showJson = true;
       notice = { kind: 'error', text: 'Your browser blocked copying. Select the text under "what gets published" and copy it.' };

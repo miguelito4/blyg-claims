@@ -1,6 +1,6 @@
 # blyg-claims
 
-Prediction journals for [Blygger](https://blygger.org): post probabilistic claims as blyg items, resolve them as new versions, and score anyone's calibration from their public files.
+Public track records for forecasts. Write a claim anyone can check, post it wherever you write (a blog, a newsletter, a gist), and Blyggi scores it from public files. On a [Blygger](https://blygger.org) blyg it goes further: published in one click, pinned with a content hash, and resolved as a new version.
 
 **Judgment without money.** Provenance is the stake, and readers are the witnesses. No oracle, no token, no market. A blyg already publishes timestamped, versioned and pinnable items, which is everything a prediction journal needs. This repo adds a shape for claims and a scorer that reads it.
 
