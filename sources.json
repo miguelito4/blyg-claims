@@ -3,6 +3,8 @@
   "sources": [
     { "url": "https://caseyjr.org/blyg/", "kind": "blyg" },
     { "url": "https://venkateshrao.com/blyg/", "kind": "blyg" },
-    { "url": "https://blyg.aneeshsathe.com/", "kind": "blyg" }
+    { "url": "https://blyg.aneeshsathe.com/", "kind": "blyg" },
+    { "url": "https://gist.github.com/miguelito4/fe3612dc1e127411bc83fc476f7e058c", "kind": "page", "by": "Mike Casey", "added": "2026-12-05", "via": "blyggi.com" },
+    { "url": "https://gist.github.com/miguelito4.atom", "kind": "feed", "by": "Mike Casey", "added": "2026-12-05", "via": "blyggi.com" }
   ]
 }
