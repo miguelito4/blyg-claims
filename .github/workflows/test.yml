@@ -10,4 +10,6 @@ jobs:
           node-version: 22
       - run: npm test
       # The installed command runs the JavaScript build (Node won't strip types under node_modules).
-      - run: node scripts/build-cli.mjs && node -e "import('./dist/src/cli.js').then((m) => process.exit(typeof m.run === 'function' ? 0 : 1))"
+      - run: |
+          node scripts/build-cli.mjs
+          node -e "import('./dist/src/cli.js').then((m) => process.exit(typeof m.run === 'function' ? 0 : 1))"
