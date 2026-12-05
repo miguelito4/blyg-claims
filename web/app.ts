@@ -10,7 +10,7 @@ import { listClaims, publishClaim, resolveClaim, type ForkOf, type MyClaim, type
 import { checkAnswer, toResolution, describeOutcome, type Answer } from '../extension/ui/core/resolve.ts';
 import { shapeOf } from '../extension/ui/core/shapes.ts';
 import { loadRecord, type TrackRecord } from './record.ts';
-import { brierWords } from '../extension/ui/core/score.ts';
+import { BRIER_NOTE, brierWords } from '../extension/ui/core/score.ts';
 import { INDICATORS, PUBLISHERS, REGISTERS, grouped, latest, type Indicator, type Reading } from './sources.ts';
 
 type Kind = 'blyg' | 'data_series' | 'record' | 'web_data' | 'judgment';
@@ -602,7 +602,7 @@ function renderRecord(): string {
   const tiles = [[r.claims.length, 'Claims'], [n('resolved'), 'Resolved'], [n('due'), 'Due, not resolved'], [`${pinned}/${r.claims.length}`, 'Pinned and verified']]
     .map(([v, l]) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`).join('');
   const scores = [
-    s.brier !== null ? `<p><b class="acc">${s.brier.toFixed(3)}</b> Brier score over ${s.forecasts} probability forecast${s.forecasts === 1 ? '' : 's'}: ${brierWords(s.brier)}. Lower is better; 0.25 is always saying 50%.</p>` : '<p class="muted">No probability forecasts resolved yet.</p>',
+    s.brier !== null ? `<p><b class="acc">${s.brier.toFixed(3)}</b> Brier score over ${s.forecasts} probability forecast${s.forecasts === 1 ? '' : 's'}: ${brierWords(s.brier)}. ${BRIER_NOTE}</p>` : '<p class="muted">No probability forecasts resolved yet.</p>',
     s.rankingAccuracy !== null ? `<p><b class="acc">${Math.round(s.rankingAccuracy * 100)}%</b> of ranked top places came true, over ${s.rankings} ranking${s.rankings === 1 ? '' : 's'}.</p>` : '',
     s.rangeHits !== null ? `<p><b class="acc">${Math.round(s.rangeHits * 100)}%</b> of ranges held the real number, against ${Math.round((s.rangeConfidence ?? 0) * 100)}% stated confidence.</p>` : '',
   ].join('');

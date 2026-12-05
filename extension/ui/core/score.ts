@@ -95,6 +95,9 @@ export function summarize(parts: Scored[]): Summary {
   };
 }
 
+/** The line that goes wherever a Brier score is shown. */
+export const BRIER_NOTE = 'Lower is better; always guessing 50% scores 0.250.';
+
 /** A plain reading of a Brier score. */
 export function brierWords(b: number): string {
   if (b < 0.1) return 'sharp and well calibrated';

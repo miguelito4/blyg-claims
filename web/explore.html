@@ -127,6 +127,7 @@ a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{ou
   .cta{min-height:38px;padding:0 14px}
   .next{margin-top:18px}
 }
+.bnote{display:block;margin-top:4px;color:var(--muted);font-size:12px;font-weight:400}
 .foot{max-width:1240px;margin:56px auto 0;padding:20px 32px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}.foot a{color:inherit}
 </style>
 </head>
@@ -290,7 +291,7 @@ a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{ou
         <span>${c.status === 'record' ? 'Recorded' : 'Due'} <b>${esc(fmt(c.by))}</b>${c.resolved ? '' : ' · ' + esc(until(c.by))}</span>
         <span class="crit" title="${esc(c.check)}">Checked by: ${esc(c.check)}</span>
       </div>
-      ${c.outcome ? `<div class="outcome"><b>Outcome:</b> ${esc(c.outcome)}${c.brier != null ? ` · Brier ${c.brier.toFixed(3)}` : ''}</div>` : ''}
+      ${c.outcome ? `<div class="outcome"><b>Outcome:</b> ${esc(c.outcome)}${c.brier != null ? ` · Brier ${c.brier.toFixed(3)}<small class="bnote">Lower is better; always guessing 50% scores 0.250.</small>` : ''}</div>` : ''}
       ${forecasts(members)}
       <div class="seal">${seal}</div>
       <div class="actions"><a class="btn" href="${esc(c.page)}">Read it</a>${c.resolved ? '' : `<a class="btn primary" href="${esc(again)}">Forecast this too</a>`}</div>

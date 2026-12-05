@@ -15,14 +15,14 @@ import { collect } from './collect.ts';
 import { getText, isFeed, openBlyg, PAGE_ACCEPT, readBlyg, readSource, trackRecord, type ExploreClaim, type Read, type ScanContext } from './scan.ts';
 import type { Seen } from './sources.ts';
 import { parseContent } from '../extension/ui/core/parse.ts';
-import { brierWords, type Summary } from '../extension/ui/core/score.ts';
+import { BRIER_NOTE, brierWords, type Summary } from '../extension/ui/core/score.ts';
 
 const USAGE = `usage:
   blyg-claims score <url> [--json] [--seen <file or url>] [--today YYYY-MM-DD] [--cache <dir>]
       <url> is a blyg, an RSS or Atom feed, or a single page.
   blyg-claims collect <blyg url>... [--cache <dir>] [--no-cache]`;
 
-export const BRIER_NOTE = 'Lower is better; always guessing 50% scores 0.250.';
+export { BRIER_NOTE };
 
 export interface Io {
   fetch?: FetchLike;
