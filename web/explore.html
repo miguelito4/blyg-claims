@@ -165,6 +165,7 @@ a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{ou
         <button class="chip filters-toggle" id="toggle" aria-expanded="false" aria-controls="filters">Filters</button>
         <div class="group"><h3>Status</h3><div class="chips" data-f="status"></div></div>
         <div class="group"><h3>Topic</h3><div class="chips" data-f="topic"></div></div>
+        <div class="group"><h3>About</h3><div class="chips" data-f="about"></div></div>
         <div class="group"><h3>Kind</h3><div class="chips" data-f="kind"></div></div>
         <div class="group"><h3>Decided by</h3><div class="chips" data-f="decided"></div></div>
         <div class="group"><h3>Evidence</h3><div class="chips" data-f="tier"></div></div>
@@ -201,6 +202,7 @@ a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{ou
   // How strong the evidence is (scan: tier). Older claims.json files have no tier.
   const TIER = { pinned: 'Pinned on a blyg', published: 'Posted, not pinned', linked: 'Submitted link' };
   const tierOf = (c) => c.tier || (c.pinned ? 'pinned' : 'published');
+  const ABOUT = { world: 'The world', own: 'Their own life or work' };
   const dated = (c) => c.pinnedAt || c.seenAt || '';
   const KIND = { binary: 'Yes or no', one: 'Pick one', set: 'Which make it', order: 'Ranking', quantity: 'A number', record: 'Just recorded' };
   const STATUS = { open: 'Open', due: 'Due', resolved: 'Resolved', void: 'Void', record: 'On record', withdrawn: 'Withdrawn' };
@@ -208,18 +210,18 @@ a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{ou
   const kindOf = (c) => c.shape === 'choice' ? (c.pick || 'one') : c.shape;
   const SHAPE_Q = { binary: ['binary', ''], one: ['choice', 'one'], set: ['choice', 'set'], order: ['choice', 'order'], quantity: ['quantity', ''], record: ['record', ''] };
 
-  const F = { status: new Set(), topic: new Set(), kind: new Set(), decided: new Set(), tier: new Set(), blyg: '', q: '', sort: 'due' };
+  const F = { status: new Set(), topic: new Set(), kind: new Set(), decided: new Set(), tier: new Set(), about: new Set(), blyg: '', q: '', sort: 'due' };
   let DATA = null;
 
   const readUrl = () => {
     const p = new URLSearchParams(location.search);
-    for (const k of ['status', 'topic', 'kind', 'decided', 'tier']) F[k] = new Set((p.get(k) || '').split(',').filter(Boolean));
+    for (const k of ['status', 'topic', 'kind', 'decided', 'tier', 'about']) F[k] = new Set((p.get(k) || '').split(',').filter(Boolean));
     F.blyg = p.get('blyg') || ''; F.q = p.get('q') || ''; F.sort = p.get('sort') || 'due';
     if (p.get('tab') === 'records') tab('board');
   };
   const writeUrl = () => {
     const p = new URLSearchParams();
-    for (const k of ['status', 'topic', 'kind', 'decided', 'tier']) if (F[k].size) p.set(k, [...F[k]].join(','));
+    for (const k of ['status', 'topic', 'kind', 'decided', 'tier', 'about']) if (F[k].size) p.set(k, [...F[k]].join(','));
     if (F.blyg) p.set('blyg', F.blyg);
     if (F.q) p.set('q', F.q);
     if (F.sort !== 'due') p.set('sort', F.sort);
@@ -234,6 +236,7 @@ a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{ou
     if (skip !== 'kind' && F.kind.size && !F.kind.has(kindOf(c))) return false;
     if (skip !== 'decided' && F.decided.size && !F.decided.has(c.decidedBy)) return false;
     if (skip !== 'tier' && F.tier.size && !F.tier.has(tierOf(c))) return false;
+    if (skip !== 'about' && F.about.size && !F.about.has(c.own ? 'own' : 'world')) return false;
     if (F.blyg && c.origin !== F.blyg) return false;
     if (F.q && !(c.claim + ' ' + c.blyg + ' ' + c.check).toLowerCase().includes(F.q.toLowerCase())) return false;
     return true;
@@ -299,6 +302,7 @@ a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{ou
     chips('kind', KIND, (c) => [kindOf(c)]);
     chips('decided', DECIDED, (c) => [c.decidedBy]);
     chips('tier', TIER, (c) => [tierOf(c)]);
+    chips('about', ABOUT, (c) => [c.own ? 'own' : 'world']);
     // One card per claim: a claim and its forks share a group, led by the original where the scan has it.
     const groups = [];
     const at = new Map();
@@ -346,7 +350,7 @@ a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{ou
   $('q').oninput = (e) => { F.q = e.target.value.trim(); render(); };
   $('blyg').onchange = (e) => { F.blyg = e.target.value; render(); };
   $('sort').onchange = (e) => { F.sort = e.target.value; render(); };
-  $('clear').onclick = () => { for (const k of ['status', 'topic', 'kind', 'decided', 'tier']) F[k].clear(); F.blyg = ''; F.q = ''; render(); };
+  $('clear').onclick = () => { for (const k of ['status', 'topic', 'kind', 'decided', 'tier', 'about']) F[k].clear(); F.blyg = ''; F.q = ''; render(); };
   $('toggle').onclick = () => { const f = $('filters'), open = f.dataset.open !== 'true'; f.dataset.open = open; $('toggle').setAttribute('aria-expanded', open); };
 
   fetch('/claims.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : Promise.reject(r.status)).then((d) => {

@@ -1,40 +1,40 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { classify, clean, ruleTopics, topicKey, topicsFor, type TopicLedger } from '../src/topics.ts';
+import { classify, clean, DOMAIN_NAMES, ruleSort, sortedFor, topicKey, type DomainLedger } from '../src/topics.ts';
 
-test('keyword rules: a first pass, at most two, Personal when nothing fits', () => {
-  assert.deepEqual(ruleTopics('Georgia wins the CFP title'), ['Sports']);
-  assert.deepEqual(ruleTopics('The next Bond movie makes over $1b at the box office'), ['Culture & media']);
-  assert.deepEqual(ruleTopics('I get a haircut by next Friday'), ['Personal']);
-  assert.ok(ruleTopics('AI coding brings normies to the terminal, says a hackathon blyg').length <= 2);
+test('eight domains, one per claim', () => {
+  assert.equal(DOMAIN_NAMES.length, 8);
+  assert.deepEqual(ruleSort('Georgia wins the CFP title'), { domain: 'Sports & games', own: false });
+  assert.deepEqual(ruleSort('I get a haircut by next Friday'), { domain: 'Society & culture', own: true });
+  assert.equal(ruleSort('Something nobody has a rule for').domain, 'Society & culture');
 });
 
-test('only listed topics survive, at most two', () => {
-  assert.deepEqual(clean(['Sports', 'Made up', 'Sports', 'Health', 'Economy']), ['Sports', 'Health']);
-  assert.equal(clean(['Nope']), null);
-  assert.equal(clean('Sports'), null);
+test('only a listed domain survives', () => {
+  assert.deepEqual(clean({ domain: 'Science', own: true }), { domain: 'Science', own: true });
+  assert.deepEqual(clean({ domain: 'Science', own: 'yes' }), { domain: 'Science', own: false });
+  assert.equal(clean({ domain: 'AI' }), null);
+  assert.equal(clean('Science'), null);
 });
 
-const reply = (text: string) => (async () => new Response(JSON.stringify({ content: [{ type: 'text', text }] }), { status: 200 })) as typeof fetch;
+const answer = (text: string) => (async () => new Response(JSON.stringify({ content: [{ type: 'text', text }] }), { status: 200 })) as typeof fetch;
 
-test('classify sorts only what the ledger lacks, and keeps it', async () => {
-  const ledger: TopicLedger = { [topicKey('Known claim')]: ['Economy'] };
+test('classify sorts only what the ledger lacks, once per wording, and keeps it', async () => {
+  const ledger: DomainLedger = { [topicKey('Known claim')]: { domain: 'Science', own: false } };
   let asked = '';
-  const f = (async (_url: string, init: RequestInit) => {
+  const f = (async (url: string, init: RequestInit) => {
     asked = JSON.parse(String(init.body)).messages[0].content;
-    return reply('Sure: {"1": ["Culture & media"], "2": ["Bogus"]}')(_url, init);
+    return answer('{"1": {"domain": "Economy & business", "own": false}, "2": {"domain": "Made up"}}')(url, init);
   }) as typeof fetch;
-  const n = await classify(['Known claim', 'Bond makes $1b', 'Odd one', 'Bond makes $1b'], ledger, 'k', { fetch: f });
+  const n = await classify(['Known claim', 'Bond makes $1b', 'Odd one', 'bond  makes $1B'], ledger, 'k', { fetch: f });
   assert.equal(n, 1);
   assert.equal(asked, '1. Bond makes $1b\n2. Odd one');
-  assert.deepEqual(topicsFor('bond  makes $1B', ledger), ['Culture & media']);
-  assert.deepEqual(topicsFor('Odd one', ledger), ['Personal']);
+  assert.deepEqual(sortedFor('Bond makes $1b', ledger), { domain: 'Economy & business', own: false });
+  assert.equal(ledger[topicKey('Odd one')], undefined);
 });
 
 test('a failed call leaves the rules in place', async () => {
-  const ledger: TopicLedger = {};
-  const f = (async () => new Response('no', { status: 500 })) as typeof fetch;
+  const ledger: DomainLedger = {};
   const err = console.error; console.error = () => {};
-  try { assert.equal(await classify(['Georgia wins the CFP'], ledger, 'k', { fetch: f }), 0); } finally { console.error = err; }
-  assert.deepEqual(topicsFor('Georgia wins the CFP', ledger), ['Sports']);
+  try { assert.equal(await classify(['Georgia wins the CFP'], ledger, 'k', { fetch: (async () => new Response('no', { status: 500 })) as typeof fetch }), 0); } finally { console.error = err; }
+  assert.equal(sortedFor('Georgia wins the CFP', ledger).domain, 'Sports & games');
 });

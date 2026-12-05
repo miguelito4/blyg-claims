@@ -33,11 +33,11 @@ jobs:
       - name: Read the ledger
         run: |
           mkdir -p .ledger
-          for f in seen topics; do echo '{}' > .ledger/$f.json; done
+          for f in seen domains; do echo '{}' > .ledger/$f.json; done
           if git fetch --depth=1 origin ledger 2>/dev/null; then
-            for f in seen topics; do git show FETCH_HEAD:$f.json > .ledger/$f.json 2>/dev/null || echo '{}' > .ledger/$f.json; done
+            for f in seen domains; do git show FETCH_HEAD:$f.json > .ledger/$f.json 2>/dev/null || echo '{}' > .ledger/$f.json; done
           fi
-      - run: node scripts/claims.ts _site/claims.json --cache .cache/scan --seen .ledger/seen.json --topics .ledger/topics.json
+      - run: node scripts/claims.ts _site/claims.json --cache .cache/scan --seen .ledger/seen.json --topics .ledger/domains.json
         env:
           # Optional: without it, topics come from keyword rules only.
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -55,7 +55,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
           if git fetch -q --depth=50 origin ledger; then git reset -q --soft FETCH_HEAD; fi
-          git add seen.json topics.json claims.json
+          git add seen.json domains.json claims.json
           git diff --cached --quiet && exit 0
           git commit -qm "Scan $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -q origin HEAD:ledger

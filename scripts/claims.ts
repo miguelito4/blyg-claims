@@ -12,7 +12,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { BlygReader } from '../src/fetch.ts';
 import { groupKeys, reference } from '../src/group.ts';
 import { collect } from '../src/collect.ts';
-import { classify, topicsFor, type TopicLedger } from '../src/topics.ts';
+import { classify, sortedFor, type DomainLedger } from '../src/topics.ts';
 import { blocksIn, parseFeed, readSources, seenKey, witness, type Seen, type Source, type Tier } from '../src/sources.ts';
 import { parseContent } from '../extension/ui/core/parse.ts';
 import { shapeOf } from '../extension/ui/core/shapes.ts';
@@ -72,7 +72,10 @@ export interface ExploreClaim {
   changed: boolean;
   outcome: string | null;
   brier: number | null;
+  /** The one domain it belongs to (src/topics.ts), as a list for older readers. */
   topics: string[];
+  /** About the forecaster's own life or work, not the world at large. */
+  own: boolean;
   /** The claim this one forked (§5.6), when it is a forecast on someone else's claim. */
   forkedFrom: { origin: string; id: string; version?: number } | null;
   /** The claim that counts (the earliest pinned version that carried it), so a forecast on it can copy it exactly. */
@@ -160,6 +163,7 @@ function build(f: Found): { claim: ExploreClaim; score: ReturnType<typeof scoreC
       outcome: resolution ? describeOutcome(resolution) : null,
       brier,
       topics: [],
+      own: false,
       forkedFrom: f.forkedFrom,
       block: claim,
       group: '',
@@ -307,11 +311,11 @@ async function main() {
   }
   const claims = [...byPage.values()];
   // Topics: kept in the ledger once sorted; new claims sorted by a model when there's a key.
-  let ledger: TopicLedger = {};
-  if (TOPICS_AT) { try { ledger = JSON.parse(await readFile(TOPICS_AT, 'utf8')) as TopicLedger; } catch { ledger = {}; } }
+  let ledger: DomainLedger = {};
+  if (TOPICS_AT) { try { ledger = JSON.parse(await readFile(TOPICS_AT, 'utf8')) as DomainLedger; } catch { ledger = {}; } }
   const key = process.env.ANTHROPIC_API_KEY;
   if (key && TOPICS_AT) console.log(`topics: ${await classify(claims.map((c) => c.claim), ledger, key)} newly sorted`);
-  for (const c of claims) c.topics = topicsFor(c.claim, ledger);
+  for (const c of claims) { const s = sortedFor(c.claim, ledger); c.topics = [s.domain]; c.own = s.own; }
   if (TOPICS_AT) await writeFile(TOPICS_AT, JSON.stringify(ledger, Object.keys(ledger).sort(), 1) + '\n');
   if (!claims.length) throw new Error('no claims found');
   const keys = groupKeys(claims.map((c) => ({ origin: c.origin, id: c.id, forkedFrom: c.forkedFrom })));
