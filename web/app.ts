@@ -1,7 +1,7 @@
 // The composer: plain questions in, a checkable claim out. The engineering
 // (shapes, oracles, JSON) is built from the answers and only shown on request.
 
-import { describeCheck, fromClaim, mistakes, toClaim, toMarkdown, withCatchAll, type Draft, type Mistake } from '../extension/ui/core/compose.ts';
+import { describeCheck, fromClaim, mistakes, premiseSentence, toClaim, toMarkdown, withCatchAll, type Draft, type Mistake } from '../extension/ui/core/compose.ts';
 import type { ClaimBlock } from '../extension/ui/core/types.ts';
 import { resolvesBy, type Check } from '../extension/ui/core/check.ts';
 import { PICKS, SHAPES, SOMETHING_ELSE, type Pick, type Shape } from '../extension/ui/core/shapes.ts';
@@ -27,6 +27,12 @@ function startFrom(params: URLSearchParams): void {
     void startFork({ origin: forkOrigin, id: forkId, version: forkVersion });
     return;
   }
+  if (params.get('template') === 'premise' && !S.shape) {
+    S.shape = 'binary';
+    S.premise = true;
+    history.replaceState(null, '', location.pathname);
+    return;
+  }
   const q = params.get('q')?.replace(/\s+/g, ' ').trim().slice(0, 300);
   if (!q || S.statement) return;
   S.statement = q;
@@ -40,6 +46,9 @@ function startFrom(params: URLSearchParams): void {
 
 const S = {
   shape: null as Shape | null,
+  /** The premise template: a yes-or-no claim about the world that something you're building depends on. */
+  premise: false,
+  building: '',
   statement: '',
   resolvesBy: '',
   probability: 70,
@@ -91,6 +100,7 @@ async function startFork(ref: ForkOf): Promise<void> {
     fork = { ...ref, blyg: c.blyg, page: c.page, claim: c.block };
     const d = fromClaim(c.block);
     S.shape = d.shape;
+    S.premise = false;
     S.statement = d.statement;
     S.resolvesBy = d.resolvesBy;
     if (d.pick) S.pick = d.pick;
@@ -131,7 +141,7 @@ function finalClaim(): ClaimBlock {
 }
 
 function finalMarkdown(): string {
-  const md = toMarkdown(finalClaim());
+  const md = toMarkdown(finalClaim(), S.premise && !fork ? premiseSentence(S.building, S.statement, S.resolvesBy) : undefined);
   return fork ? `Forecasting [${fork.blyg}'s claim](${fork.page}).\n\n${md}` : md;
 }
 
@@ -238,7 +248,7 @@ function draft(): Draft {
     confidence: S.confidence / 100,
     check: S.shape === 'record' ? undefined : buildCheck(),
     voidsIf: S.voidsIf,
-    provenance: S.provenance,
+    provenance: S.premise && S.building.trim() ? `Premise for: ${S.building.trim().replace(/[.!]+$/, '')}` : S.provenance,
   };
 }
 
@@ -261,12 +271,24 @@ function choiceCard(name: string, value: string, current: string | null, title: 
 }
 
 function stepKind(): string {
+  const on = S.premise ? 'premise' : S.shape;
   return `<section><h2><span>1</span>What kind of claim is this?</h2><div class="grid2">
-    ${choiceCard('shape', 'binary', S.shape, 'Yes or no', 'Will it happen?')}
-    ${choiceCard('shape', 'choice', S.shape, 'From a list', 'Who wins, who makes it, or in what order.')}
-    ${choiceCard('shape', 'quantity', S.shape, 'How much', 'A number, with a range.')}
-    ${choiceCard('shape', 'record', S.shape, 'Just record it', 'Any claim, in your words. Published and pinned, but not scored.')}
+    ${choiceCard('shape', 'binary', on, 'Yes or no', 'Will it happen?')}
+    ${choiceCard('shape', 'choice', on, 'From a list', 'Who wins, who makes it, or in what order.')}
+    ${choiceCard('shape', 'quantity', on, 'How much', 'A number, with a range.')}
+    ${choiceCard('shape', 'premise', on, 'A premise', 'For builders: "I\'m building X because I expect Y by Z." A yes or no on the bet behind your work.')}
+    ${choiceCard('shape', 'record', on, 'Just record it', 'Any claim, in your words. Published and pinned, but not scored.')}
   </div></section>`;
+}
+
+function stepPremise(): string {
+  const sentence = premiseSentence(S.building, S.statement, S.resolvesBy);
+  return `<section><h2><span>2</span>What are you building, and what are you betting on?</h2>
+    <label>I'm building <input type="text" data-bind="building" value="${h(S.building)}" placeholder="a battery-swap network for e-scooters"></label>
+    <label for="statement">because I expect</label>
+    <textarea id="statement" rows="2" data-bind="statement" placeholder="shared e-scooter fleets in the EU will pass 1 million vehicles">${h(S.statement)}</textarea>
+    <p class="hint">Pick the expectation your plan leans on most: the one that, if it turned out false, would have you build something else. Make it about the world, not your project's own success, so a stranger can check it. The date comes next.</p>
+    <p class="hint" id="premise">${sentence ? h(sentence) : ''}</p></section>`;
 }
 
 function stepWhat(): string {
@@ -401,6 +423,7 @@ function stepSure(): string {
     body = `<div class="big"><span id="pct">${S.confidence}%</span> <span class="muted">sure the real number lands in your range</span></div>
       <input type="range" min="50" max="95" step="5" data-bind="confidence" value="${S.confidence}" aria-label="Confidence">`;
   }
+  if (S.premise && !fork) body += '<p class="hint">Builders tend to be sure of their own premises. Say what you would actually bet: a premise you rate 95% is one you have stopped checking.</p>';
   // In a forecast on someone else's claim, this is the first or second step, not the fifth.
   const n = fork ? (forkWhat() ? 2 : 1) : 5;
   return `<section><h2><span>${n}</span>How sure are you?</h2>${body}</section>`;
@@ -422,7 +445,7 @@ function render(): void {
     ${tabs}
     ${notice ? `<div class="notice ${notice.kind}" role="status">${notice.kind === 'ok' && published ? `${h(notice.text)} <a href="${h(published.url)}" target="_blank" rel="noopener">See it on your blyg ↗</a>` : h(notice.text)}</div>` : ''}
     <main>${view === 'record' ? renderRecord() : view === 'mine' && conn ? renderMine() : `<div class="intro"><h1>Make a forecast anyone can check.</h1><p>Your claim is published and pinned on your own blyg. This page keeps nothing.</p></div>
-    ${fork ? forkIntro() + forkWhat() + stepSure() + '<div id="derived"></div>' : stepKind() + (S.shape ? stepWhat() + stepHow() + stepWhen() + stepSure() + stepCancel() + '<div id="derived"></div>' : '')}`}
+    ${fork ? forkIntro() + forkWhat() + stepSure() + '<div id="derived"></div>' : stepKind() + (S.shape ? (S.premise ? stepPremise() : stepWhat()) + stepHow() + stepWhen() + stepSure() + stepCancel() + '<div id="derived"></div>' : '')}`}
     </main>`;
   if (view === 'new') refresh();
 }
@@ -468,6 +491,8 @@ function refresh(): void {
   });
   const pct = document.getElementById('pct');
   if (pct) pct.textContent = `${S.shape === 'quantity' ? S.confidence : S.probability}%`;
+  const premise = document.getElementById('premise');
+  if (premise) premise.textContent = premiseSentence(S.building, S.statement, S.resolvesBy);
   const word = document.getElementById('pword');
   if (word) word.textContent = sureWord(S.probability);
 }
@@ -672,7 +697,12 @@ app.addEventListener('input', (e) => {
 
 app.addEventListener('change', (e) => {
   const t = e.target as HTMLInputElement;
-  if (t.dataset.set) {
+  if (t.dataset.set === 'shape') {
+    // A premise is a yes-or-no claim with its own questions.
+    S.premise = t.value === 'premise';
+    S.shape = (S.premise ? 'binary' : t.value) as Shape;
+    render();
+  } else if (t.dataset.set) {
     (S as Record<string, unknown>)[t.dataset.set] = t.value;
     if (t.dataset.set === 'indicator' || t.dataset.set === 'kind' || t.dataset.set === 'freq') {
       S.period = '';

@@ -101,3 +101,21 @@ test('a claim block opens back into the answers that made it', async () => {
     assert.deepEqual(toClaim(fromClaim(claim)), claim, d.statement);
   }
 });
+
+test('premise: the sentence says what rides on the claim; the claim stays the checkable expectation', async () => {
+  const { premiseSentence, longDate } = await import('../extension/ui/core/compose.ts');
+  assert.equal(longDate('2027-12-31'), 'December 31, 2027');
+  assert.equal(
+    premiseSentence(' a battery-swap network for e-scooters. ', 'shared e-scooter fleets in the EU pass 1 million.', '2027-12-31'),
+    "I'm building a battery-swap network for e-scooters because I expect shared e-scooter fleets in the EU pass 1 million by December 31, 2027.",
+  );
+  assert.equal(premiseSentence('', 'anything', '2027-12-31'), '');
+  assert.equal(premiseSentence('x', 'Nvidia ships it', ''), "I'm building x because I expect Nvidia ships it.");
+  const claim = toClaim({ shape: 'binary', statement: 'Shared e-scooter fleets in the EU pass 1 million', resolvesBy: '2027-12-31', probability: 0.7, provenance: 'Premise for: a battery-swap network' });
+  const md = toMarkdown(claim, premiseSentence('a battery-swap network', 'shared e-scooter fleets in the EU pass 1 million', '2027-12-31'));
+  assert.match(md, /^I'm building a battery-swap network because I expect/);
+  const parsed = parseContent(md);
+  assert.equal(parsed.claims[0].value.claim, 'Shared e-scooter fleets in the EU pass 1 million');
+  assert.equal(parsed.claims[0].value.provenance, 'Premise for: a battery-swap network');
+  assert.ok(!parsed.issues.some((i) => i.level === 'error'));
+});

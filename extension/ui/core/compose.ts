@@ -147,8 +147,30 @@ export function fromClaim(c: ClaimBlock): Draft {
 }
 
 /** The item's Markdown: the statement as prose, then the block. */
-export function toMarkdown(claim: ClaimBlock): string {
-  return `${claim.claim}\n\n\`\`\`claim\n${JSON.stringify(claim, null, 2)}\n\`\`\`\n`;
+/** The item's text: a lead sentence (the statement, unless given), then the block. */
+export function toMarkdown(claim: ClaimBlock, lead?: string): string {
+  return `${clean(lead) || claim.claim}\n\n\`\`\`claim\n${JSON.stringify(claim, null, 2)}\n\`\`\`\n`;
+}
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** "2027-12-31" → "December 31, 2027". */
+export function longDate(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  return m ? `${MONTHS[Number(m[2]) - 1]} ${Number(m[3])}, ${m[1]}` : iso;
+}
+
+/**
+ * A premise: the bet behind something you're building. The claim is the
+ * expectation (checkable, about the world); the sentence says what rides on it:
+ * "I'm building X because I expect Y by Z."
+ */
+export function premiseSentence(building: string, expect: string, by: string): string {
+  const x = clean(building).replace(/[.!]+$/, '');
+  // Case is left as written: "Nvidia" and "the EU" can't be told apart from a capital that starts a sentence.
+  const y = clean(expect).replace(/[.!]+$/, '');
+  if (!x || !y) return '';
+  return `I'm building ${x} because I expect ${y}${by ? ` by ${longDate(by)}` : ''}.`;
 }
 
 /** Adds the catch-all to a "pick one" list if it isn't there. */
