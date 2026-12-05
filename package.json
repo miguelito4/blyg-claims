@@ -1,7 +1,7 @@
 {
   "name": "blyg-claims",
   "version": "0.0.0",
-  "description": "Prediction journals for Blygger: claims, resolutions, calibration",
+  "description": "Forecasts written as claim blocks: read, date and score them from public files",
   "license": "MIT",
   "type": "module",
   "private": true,
@@ -9,11 +9,20 @@
     "node": ">=22.18"
   },
   "bin": {
-    "blyg-claims": "src/cli.ts"
+    "blyg-claims": "bin/blyg-claims.js"
   },
   "scripts": {
     "test": "node --test 'test/**/*.test.ts'",
     "build": "node scripts/build.mjs",
-    "serve": "node scripts/build.mjs && cd _site && python3 -m http.server 8000"
-  }
+    "serve": "node scripts/build.mjs && cd _site && python3 -m http.server 8000",
+    "prepare": "node scripts/build-cli.mjs"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "src",
+    "extension/ui/core",
+    "schema",
+    "FORMAT.md"
+  ]
 }
