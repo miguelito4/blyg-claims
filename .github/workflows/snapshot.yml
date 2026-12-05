@@ -1,0 +1,58 @@
+name: snapshot
+# On the first of each month, publish the ledger as a GitHub Release: the
+# first-seen ledger, the topics and every claim, as files anyone can download
+# and keep, with checksums and the ledger commit they came from. The release's
+# tag points at that commit, so a copy can be checked against git history.
+on:
+  schedule:
+    - cron: '41 4 1 * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: snapshot
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ledger
+          path: ledger
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main
+          sparse-checkout: FORMAT.md
+          sparse-checkout-cone-mode: false
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          DAY=$(date -u +%Y-%m-%d)
+          TAG="ledger-$DAY"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "$TAG already published"; exit 0
+          fi
+          SHA=$(git -C ledger rev-parse HEAD)
+          AT=$(git -C ledger log -1 --format=%cI)
+          mkdir out
+          for f in seen.json domains.json claims.json; do cp "ledger/$f" out/; done
+          cp main/FORMAT.md out/
+          (cd out && sha256sum seen.json domains.json claims.json FORMAT.md > SHA256SUMS)
+          CLAIMS=$(node -e "process.stdout.write(String(JSON.parse(require('fs').readFileSync('out/claims.json','utf8')).claims.length))")
+          SEEN=$(node -e "process.stdout.write(String(Object.keys(JSON.parse(require('fs').readFileSync('out/seen.json','utf8'))).length))")
+          cat > notes.md <<EOF
+          The ledger as of $DAY: $CLAIMS claims, and $SEEN forecasts in the first-seen ledger.
+
+          - \`seen.json\`: when the scan first saw each forecast, the date that counts for any that isn't pinned (FORMAT.md §8).
+          - \`domains.json\`: each claim's topics.
+          - \`claims.json\`: every claim, as the explorer shows it.
+          - \`FORMAT.md\`: the format and scoring rules (CC0), as of this snapshot.
+          - \`SHA256SUMS\`: checksums of the four files.
+
+          From ledger commit $SHA ($AT), which this release's tag points at. To check a copy: \`sha256sum -c SHA256SUMS\`, and \`git show $SHA:seen.json\` in a clone.
+          EOF
+          gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --target "$SHA" --title "Ledger snapshot, $DAY" --notes-file notes.md
