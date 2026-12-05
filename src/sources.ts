@@ -16,9 +16,9 @@ export type Tier = 'pinned' | 'published' | 'linked';
 
 /** An extra place to look, from sources.json. */
 export interface Source {
-  /** A feed (RSS/Atom) or a page. */
+  /** A blyg (read through its protocol files), a feed (RSS/Atom) or a page. */
   url: string;
-  kind: 'feed' | 'page';
+  kind: 'blyg' | 'feed' | 'page';
   /** Who the forecasts are by, when the host doesn't say (a page quoting someone). */
   by?: string;
   /** When it was added, and through which issue, for the record. */
@@ -124,7 +124,7 @@ export function readSources(json: unknown): Source[] {
   for (const s of list) {
     if (!s || typeof s !== 'object') continue;
     const { url, kind, by, added, issue } = s as Record<string, unknown>;
-    if (typeof url !== 'string' || (kind !== 'feed' && kind !== 'page')) continue;
+    if (typeof url !== 'string' || (kind !== 'blyg' && kind !== 'feed' && kind !== 'page')) continue;
     try {
       const u = new URL(url);
       if (u.protocol !== 'https:' && u.protocol !== 'http:') continue;
@@ -132,6 +132,17 @@ export function readSources(json: unknown): Source[] {
     out.push({ url, kind, ...(typeof by === 'string' && by.trim() ? { by: by.trim() } : {}), ...(typeof added === 'string' ? { added } : {}), ...(typeof issue === 'number' ? { issue } : {}) });
   }
   return out;
+}
+
+/** The directory of blygs to scan, from sources.json: a URL, or null for none. Default blygger.com's. */
+export const DEFAULT_DIRECTORY = 'https://blygger.com/blygs.json';
+export function readDirectory(json: unknown): string | null {
+  const d = (json as { directory?: unknown })?.directory;
+  if (d === null || d === false) return null;
+  if (typeof d === 'string') {
+    try { if (['https:', 'http:'].includes(new URL(d).protocol)) return d; } catch { /* fall through */ }
+  }
+  return DEFAULT_DIRECTORY;
 }
 
 /**

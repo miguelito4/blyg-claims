@@ -1,1 +1,8 @@
-{ "sources": [] }
+{
+  "directory": "https://blygger.com/blygs.json",
+  "sources": [
+    { "url": "https://caseyjr.org/blyg/", "kind": "blyg" },
+    { "url": "https://venkateshrao.com/blyg/", "kind": "blyg" },
+    { "url": "https://blyg.aneeshsathe.com/", "kind": "blyg" }
+  ]
+}

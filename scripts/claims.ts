@@ -5,25 +5,19 @@
 // A blyg that is slow or broken is skipped; if nothing at all can be read,
 // nothing is written and the site keeps working without the file.
 //
-//   node scripts/claims.ts [out.json] [--cache dir]
+//   node scripts/claims.ts [out.json] [--cache dir] [--seen seen.json] [--topics domains.json] [--sources sources.json]
+//
+// What to read comes from sources.json: `directory` (default blygger.com's
+// list of blygs; null for none) and `sources` (blygs, feeds and pages).
 
-import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
-import { BlygReader } from '../src/fetch.ts';
-import { groupKeys, reference } from '../src/group.ts';
-import { collect } from '../src/collect.ts';
+import { groupKeys } from '../src/group.ts';
 import { classify, sortedFor, TAXONOMY, type DomainLedger } from '../src/topics.ts';
-import { blocksIn, parseFeed, readSources, seenKey, witness, type Seen, type Source, type Tier } from '../src/sources.ts';
-import { parseContent } from '../extension/ui/core/parse.ts';
-import { shapeOf } from '../extension/ui/core/shapes.ts';
-import { resolvesBy } from '../extension/ui/core/check.ts';
-import { describeCheck, sureOf } from '../extension/ui/core/compose.ts';
-import { describeOutcome } from '../extension/ui/core/resolve.ts';
-import { scoreClaim, summarize } from '../extension/ui/core/score.ts';
-import type { ClaimBlock, ResolutionBlock } from '../extension/ui/core/types.ts';
+import { readDirectory, readSources, type Seen, type Source, type Tier } from '../src/sources.ts';
+import { openBlyg, readBlyg, readSource, type ExploreBlyg, type ExploreClaim, type Read, type ScanContext } from '../src/scan.ts';
 
-const DIRECTORY = 'https://blygger.com/blygs.json';
-const KNOWN = ['https://caseyjr.org/blyg/', 'https://venkateshrao.com/blyg/', 'https://blyg.aneeshsathe.com/'];
+export type { ExploreBlyg, ExploreClaim } from '../src/scan.ts';
+
 const PER_BLYG_MS = 100_000;
 
 const args = process.argv.slice(2);
@@ -36,240 +30,17 @@ const TOPICS_AT = topicsAt >= 0 ? args.splice(topicsAt, 2)[1] : null;
 const sourcesAt = args.indexOf('--sources');
 const SOURCES = sourcesAt >= 0 ? args.splice(sourcesAt, 2)[1] : 'sources.json';
 const NOW = new Date().toISOString();
-const UA = 'Blyggi/0.1 (+https://blyggi.com)';
 const OUT = args[0] ?? '_site/claims.json';
-const today = new Date().toISOString().slice(0, 10);
 
 const within = <T>(ms: number, p: Promise<T>): Promise<T> =>
   Promise.race([p, new Promise<T>((_, no) => setTimeout(() => no(new Error(`gave up after ${ms / 1000}s`)), ms).unref())]);
 
-export type Status = 'open' | 'due' | 'resolved' | 'void' | 'record' | 'withdrawn';
-
-export interface ExploreClaim {
-  id: string;
-  page: string;
-  origin: string;
-  blyg: string;
-  claim: string;
-  shape: string;
-  pick?: string;
-  sure: string;
-  by: string;
-  status: Status;
-  resolved: boolean;
-  check: string;
-  decidedBy: 'automatic' | 'record' | 'judgment' | 'author';
-  pinned: boolean;
-  /** How strong the evidence is: a pinned version on a blyg, a post anywhere, or a submitted link. */
-  tier: Tier;
-  /** Where it was found: a blyg (it has a track-record page), a feed, or a single page. */
-  source: 'blyg' | 'feed' | 'page';
-  /** When Blyggi first saw this forecast (the ledger), which dates it when it isn't pinned. */
-  seenAt: string;
-  pinnedVersion: number | null;
-  pinnedAt: string | null;
-  hashOk: boolean | null;
-  changed: boolean;
-  outcome: string | null;
-  brier: number | null;
-  /** One to three domains (src/topics.ts), the main one first. */
-  topics: string[];
-  /** About the forecaster's own life or work, not the world at large. */
-  own: boolean;
-  /** The claim this one forked (§5.6), when it is a forecast on someone else's claim. */
-  forkedFrom: { origin: string; id: string; version?: number } | null;
-  /** The claim that counts (the earliest pinned version that carried it), so a forecast on it can copy it exactly. */
-  block: ClaimBlock;
-  /** Shared by a claim and all its forks: the address of the claim the chain starts from. */
-  group: string;
-}
-
-export interface ExploreBlyg {
-  origin: string;
-  source: ExploreClaim['source'];
-  blyg: string;
-  claims: number;
-  pinned: number;
-  resolved: number;
-  forecasts: number;
-  brier: number | null;
-  rankingAccuracy: number | null;
-  rangeHits: number | null;
-}
-
-export const sure = (v: Record<string, any>) => sureOf(v as ClaimBlock);
-
-const hash = (s: string) => 'sha256:' + createHash('sha256').update(s).digest('hex');
-const KEYS = ['claim', 'shape', 'probability', 'pick', 'outcomes', 'size', 'range', 'confidence', 'resolves_by', 'check', 'voids_if'] as const;
-const same = (a: ClaimBlock, b: ClaimBlock) => KEYS.every((k) => JSON.stringify(a[k]) === JSON.stringify(b[k]));
-
-
-let seen: Seen = {};
-
-interface Found {
-  id: string;
-  page: string;
-  origin: string;
-  blyg: string;
-  claim: ClaimBlock;
-  resolution: ResolutionBlock | null;
-  withdrawn: boolean;
-  tier: Tier;
-  source: ExploreClaim['source'];
-  pin: { version: number; at: string; hashOk: boolean } | null;
-  changed: boolean;
-  forkedFrom: ExploreClaim['forkedFrom'];
-}
-
-/** One explorer entry, from wherever the claim was found, scored if resolved. */
-function build(f: Found): { claim: ExploreClaim; score: ReturnType<typeof scoreClaim> | null } {
-  const { claim, resolution } = f;
-  const shape = shapeOf(claim as Record<string, unknown>) ?? 'binary';
-  const status: Status = f.withdrawn ? 'withdrawn'
-    : resolution ? (resolution.outcome === 'void' ? 'void' : 'resolved')
-    : shape === 'record' ? 'record'
-    : String(claim.resolves_by) <= today ? 'due' : 'open';
-  const check = claim.check;
-  let brier: number | null = null;
-  let score: ReturnType<typeof scoreClaim> | null = null;
-  if (status === 'resolved' && resolution) {
-    score = scoreClaim(claim, resolution);
-    if (score.forecasts.length) brier = score.forecasts.reduce((t, x) => t + (x.p - (x.hit ? 1 : 0)) ** 2, 0) / score.forecasts.length;
-  }
-  return {
-    score,
-    claim: {
-      id: f.id,
-      page: f.page,
-      origin: f.origin,
-      blyg: f.blyg,
-      claim: String(claim.claim),
-      shape,
-      ...(claim.pick ? { pick: String(claim.pick) } : {}),
-      sure: sure(claim as Record<string, any>),
-      by: String(claim.resolves_by ?? ''),
-      status,
-      resolved: status === 'resolved' || status === 'void',
-      check: check ? describeCheck(check) : typeof claim.criteria === 'string' ? claim.criteria : 'The author decides.',
-      decidedBy: !check || (check.oracle === 'judgment' && (check as { by?: unknown }).by === 'author') ? 'author' : resolvesBy(check),
-      pinned: f.pin !== null,
-      tier: f.tier,
-      source: f.source,
-      seenAt: witness(seen, seenKey(f.page, claim as Record<string, unknown>), NOW),
-      pinnedVersion: f.pin?.version ?? null,
-      pinnedAt: f.pin?.at ?? null,
-      hashOk: f.pin ? f.pin.hashOk : null,
-      changed: f.changed,
-      outcome: resolution ? describeOutcome(resolution) : null,
-      brier,
-      topics: [],
-      own: false,
-      forkedFrom: f.forkedFrom,
-      block: claim,
-      group: '',
-    },
-  };
-}
-
-function record(origin: string, blyg: string, source: ExploreClaim['source'], claims: ExploreClaim[], parts: ReturnType<typeof scoreClaim>[]): ExploreBlyg {
-  const sum = summarize(parts);
-  return {
-    origin,
-    source,
-    blyg,
-    claims: claims.length,
-    pinned: claims.filter((c) => c.pinned).length,
-    resolved: claims.filter((c) => c.resolved).length,
-    forecasts: sum.forecasts,
-    brier: sum.brier,
-    rankingAccuracy: sum.rankingAccuracy,
-    rangeHits: sum.rangeHits,
-  };
-}
-
-async function get(url: string, accept: string): Promise<string> {
-  const res = await fetch(url, { headers: { Accept: accept, 'User-Agent': UA }, redirect: 'follow', signal: AbortSignal.timeout(20000) });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const body = await res.text();
-  if (body.length > 5_000_000) throw new Error('too large');
-  return body;
-}
-
-/** Claims from a feed (RSS/Atom) or a page listed in sources.json. A post's own resolution block resolves it. */
-async function readSource(src: Source): Promise<{ blyg: ExploreBlyg; claims: ExploreClaim[] }> {
-  const claims: ExploreClaim[] = [];
-  const parts: ReturnType<typeof scoreClaim>[] = [];
-  const posts: { page: string; html: string }[] = [];
-  let name = src.by ?? new URL(src.url).host;
-  let origin = src.url;
-  if (src.kind === 'feed') {
-    const feed = parseFeed(await get(src.url, 'application/rss+xml, application/atom+xml, application/xml;q=0.9, */*;q=0.5'));
-    if (!src.by && feed.title) name = feed.title;
-    if (feed.site) origin = new URL(feed.site, src.url).href;
-    for (const item of feed.items) posts.push({ page: new URL(item.link, src.url).href, html: item.html });
-  } else {
-    posts.push({ page: src.url, html: await get(src.url, 'text/html, text/plain, text/markdown;q=0.9, */*;q=0.5') });
-    if (src.by) origin = `${new URL(src.url).origin}/#${encodeURIComponent(src.by)}`;
-  }
-  for (const post of posts) {
-    const found = blocksIn(post.html);
-    const claim = found.claims[0]?.value;
-    if (!claim?.claim) continue;
-    const made = build({
-      id: createHash('sha256').update(post.page).digest('hex').slice(0, 16),
-      page: post.page, origin, blyg: name, claim,
-      resolution: found.resolutions[0]?.value ?? null,
-      withdrawn: false,
-      tier: src.kind === 'feed' ? 'published' : 'linked',
-      source: src.kind,
-      pin: null, changed: false, forkedFrom: null,
-    });
-    if (made.score) parts.push(made.score);
-    claims.push(made.claim);
-  }
-  return { claims, blyg: record(origin, name, src.kind, claims, parts) };
-}
-
-async function read(origin: string): Promise<{ blyg: ExploreBlyg; claims: ExploreClaim[] }> {
-  const reader = await BlygReader.open(origin, { cacheDir: CACHE });
-  const journal = await collect(reader);
-  const title = journal.title ?? new URL(journal.origin).host;
-  const claims: ExploreClaim[] = [];
-  const parts = [];
-  for (const { item, pins } of journal.entries) {
-    const current = parseContent(item.content_md);
-    const sorted = [...pins].sort((a, b) => a.version - b.version);
-    let base: { claim: ClaimBlock; version: number; at: string; hashOk: boolean } | null = null;
-    for (const pin of sorted) {
-      const c = parseContent(pin.content_md).claims[0]?.value;
-      if (c) {
-        base = { claim: c, version: pin.version, at: pin.at, hashOk: hash(pin.content_md) === pin.content_hash };
-        break;
-      }
-    }
-    const claim = base?.claim ?? current.claims[0]?.value;
-    if (!claim?.claim) continue;
-    const page = new URL(item.page ?? `${item.kind === 'thread' ? 't' : 'f'}/${item.id}/`, journal.origin).href;
-    const made = build({
-      id: item.id, page, origin: journal.origin, blyg: title, claim,
-      resolution: current.resolutions[0]?.value ?? null,
-      withdrawn: item.kind === 'withdrawn',
-      tier: base ? 'pinned' : 'published',
-      source: 'blyg',
-      pin: base ? { version: base.version, at: base.at, hashOk: base.hashOk } : null,
-      changed: Boolean(base && current.claims[0] && !same(base.claim, current.claims[0].value)),
-      forkedFrom: reference(item.forked_from),
-    });
-    if (made.score) parts.push(made.score);
-    claims.push(made.claim);
-  }
-  return { claims, blyg: record(journal.origin, title, 'blyg', claims, parts) };
-}
-
-async function origins(): Promise<string[]> {
-  const list = new Set(KNOWN);
+/** Blygs to read: every one in the directory, plus any listed in sources.json. */
+async function origins(directory: string | null, listed: Source[]): Promise<string[]> {
+  const list = new Set(listed.filter((s) => s.kind === 'blyg').map((s) => s.url));
+  if (!directory) return [...list];
   try {
-    const res = await fetch(DIRECTORY, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
+    const res = await fetch(directory, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
     const json = (await res.json()) as { blygs?: { origin?: unknown }[] };
     for (const b of json.blygs ?? []) if (typeof b.origin === 'string') list.add(b.origin.endsWith('/') ? b.origin : `${b.origin}/`);
   } catch (e) {
@@ -279,15 +50,18 @@ async function origins(): Promise<string[]> {
 }
 
 async function main() {
+  let seen: Seen = {};
   if (SEEN) {
     try { seen = JSON.parse(await readFile(SEEN, 'utf8')) as Seen; } catch { seen = {}; }
   }
-  let extra: Source[] = [];
-  try { extra = readSources(JSON.parse(await readFile(SOURCES, 'utf8'))); } catch { /* no sources file */ }
-  const list = await origins();
-  const jobs = [
-    ...list.map((o) => ({ name: o, run: () => read(o) })),
-    ...extra.map((src) => ({ name: src.url, run: () => readSource(src) })),
+  let config: unknown = {};
+  try { config = JSON.parse(await readFile(SOURCES, 'utf8')); } catch { /* no sources file: the directory only */ }
+  const listed = readSources(config);
+  const ctx: ScanContext = { now: NOW, today: NOW.slice(0, 10), seen, cacheDir: CACHE };
+  const list = await origins(readDirectory(config), listed);
+  const jobs: { name: string; run: () => Promise<Read> }[] = [
+    ...list.map((o) => ({ name: o, run: async () => readBlyg(await openBlyg(o, ctx), ctx) })),
+    ...listed.filter((s) => s.kind !== 'blyg').map((src) => ({ name: src.url, run: () => readSource(src, ctx) })),
   ];
   const results = await Promise.allSettled(jobs.map((j) => within(PER_BLYG_MS, j.run())));
   const all: ExploreClaim[] = [];
