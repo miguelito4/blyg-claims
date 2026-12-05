@@ -44,31 +44,57 @@ A **resolution** is a later version of the same item that adds a `resolution` bl
 ```
 ````
 
-`outcome` is `true`, `false` or `"void"` (the criteria could not be applied). The claim's text and its `claim` block stay as they were. Only the resolution is added.
+`outcome` is `true` or `false` for a yes-or-no claim, a label (or labels) for a list, a number for "how much", or `"void"` when the claim can't be decided. The claim's text and its `claim` block stay as they were. Only the resolution is added.
 
-The protocol needs nothing new for this. Readers ignore what they don't understand, and the blocks render as code on any client.
+The protocol needs nothing new for this. Readers ignore what they don't understand, and the blocks render as code on any client. The same blocks work off Blygger too: in any blog post, feed or web page, as an HTML code block.
+
+**The full format is in [FORMAT.md](FORMAT.md)**, dedicated to the public domain (CC0): every claim shape, `voids_if`, checks, pinning, evidence tiers, first-seen dating and scoring, complete enough to write your own reader or scorer. If Blyggi disappears, the claims and the rules for scoring them don't.
 
 ## What makes a claim count
 
-The scorer reads only public files (`blyg.json`, `items/index.json`, `items/{id}.json`, pins) and is strict about dating:
+The scorer reads only public files (`blyg.json`, `items/index.json`, `items/{id}.json`, pins; or a feed or page) and is strict about dating:
 
-- **Pin the claim version.** Unpinned history is withheld by the protocol (spec §8), so a reader can't prove what the claim said before it was edited. A claim counts at full weight only if the version that first carried the `claim` block is pinned. The pin's `content_hash` is checked.
-- **Edits are visible.** If a later version changes `probability` or `criteria`, the pinned original is scored and the edit is shown.
-- **Silence is a miss.** A claim past `resolves_by` with no resolution is listed as overdue. Withdrawing an open claim doesn't hide it: withdrawn and overdue claims are counted and shown.
-- **Anyone can resolve.** Another blyg can publish a resolution that responds to the claim (a stub or `[[id]]` link). The author's own resolution is scored, and other resolutions are shown beside it.
+- **Pin the claim version.** Unpinned history is withheld by the protocol (spec §8), so a reader can't prove what the claim said before it was edited. The claim that counts is the one in the earliest pinned version that carries a claim block, and the pin's `content_hash` is checked.
+- **Edits are visible.** If a later version changes the claim (its statement, numbers, date, check or voids-if), the pinned original is scored and the edit is shown.
+- **Unpinned claims are dated by first sight.** A claim that isn't pinned, or isn't on a blyg at all, is dated by when the scan first saw it, never by a date its author gives. Each scan commits that ledger to the public [`ledger`](https://github.com/miguelito4/blyg-claims/tree/ledger) branch, so git history is the witness.
+- **Nothing disappears.** A claim past `resolves_by` with no resolution stays listed as due. Withdrawing a claim doesn't hide it: its pins are forever, and it is listed as withdrawn.
 
 ## Scores
 
-For each blyg: Brier score, log score, a calibration chart (stated probability against the observed frequency, by bucket), and lists of open, due-soon, overdue and resolved claims. Scores can be computed across any set of blygs, so a reader can compare their own calibration with the blygs they follow.
+Probabilities, rankings and ranges are scored separately:
+
+- **Brier score** over every yes-or-no forecast, and every outcome of a list with percentages: the mean of (p − outcome)². Lower is better; always guessing 50% scores 0.250. With a calibration table in ten bins.
+- **Ranking accuracy** for lists without percentages: the share of predicted places that came true.
+- **Range hit rate** for "how much" claims, beside the confidence the writer stated.
+
+Void claims and "just record it" claims are never scored.
+
+## Score anything from the command line
+
+```sh
+git clone https://github.com/miguelito4/blyg-claims && cd blyg-claims
+npx blyg-claims score https://caseyjr.org/blyg/          # a blyg
+npx blyg-claims score https://example.com/feed.xml       # an RSS or Atom feed
+npx blyg-claims score https://example.com/posts/my-bet   # a single page
+```
+
+Or without cloning: `npx github:miguelito4/blyg-claims score <url>`. Node 22.18 or later, no dependencies. It prints each claim's status and outcome, and the track record. `--json` for the full report; `--seen <file or url>` to date unpinned claims from a first-seen ledger (for Blyggi's, `https://raw.githubusercontent.com/miguelito4/blyg-claims/ledger/seen.json`). It reads public sources only and uses the same code as the blyggi.com scan.
+
+## Run your own Blyggi
+
+Everything blyggi.com shows comes from public sources and the public ledger. To run your own copy, see [RUN-YOUR-OWN.md](RUN-YOUR-OWN.md).
 
 ## Parts
 
 | Part | What it is |
 | --- | --- |
+| [`FORMAT.md`](FORMAT.md) | The claim format and scoring rules (CC0) |
 | `schema/` | JSON Schemas for `claim` and `resolution` blocks |
-| `src/` | Fetcher, parser and scorer (TypeScript, Node 22, no runtime dependencies) |
-| `blyg-claims` CLI | `npx blyg-claims score https://caseyjr.org/blyg/` → JSON and a static HTML report |
-| `extension/` | **Claims**, a browser-only Blygger Studio extension: a claim bar in the editor, a badge on posts with claims, pinning and resolving, and a Claims page with your score. **Merged into Studio** ([#165](https://github.com/blygger/blygger-studio/pull/165)) and shipping in its next release; see [`extension/README.md`](extension/README.md) |
+| `extension/ui/core/` | Parser, shapes, checks, scoring: pure TypeScript shared by everything below |
+| `src/` | Fetcher, scan and the `blyg-claims` command (TypeScript, Node 22, no runtime dependencies) |
+| `scripts/claims.ts` | The scan: every 6 hours, writes `claims.json` and commits the ledger |
+| `web/` | blyggi.com: the composer, explorer and track-record pages (static) |
+| `extension/` | **Claims**, a browser-only Blygger Studio extension: a claim bar in the editor, a badge on posts with claims, pinning and resolving, and a Claims page with your score. **Merged into Studio** ([#165](https://github.com/blygger/blygger-studio/pull/165)); see [`extension/README.md`](extension/README.md) |
 
 ## Prior discussion
 
@@ -77,4 +103,4 @@ For each blyg: Brier score, log score, a calibration chart (stated probability a
 
 ## License
 
-MIT
+Code: MIT. [FORMAT.md](FORMAT.md) and the JSON Schemas in `schema/`: [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
