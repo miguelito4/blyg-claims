@@ -89,7 +89,7 @@ async function commit(env: Env, additions: Addition[], today: string, fetcher: t
     const file = (await cur.json()) as { content: string; sha: string };
     const result = addSources(JSON.parse(b64.decode(file.content)), additions, today);
     if (!result.added.length) return result;
-    const names = result.added.map((a) => new URL(a.url).hostname).join(', ');
+    const names = [...new Set(result.added.map((a) => new URL(a.url).hostname))].join(', ');
     const put = await gh(env, '/contents/sources.json', {
       method: 'PUT',
       body: JSON.stringify({

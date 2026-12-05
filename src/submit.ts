@@ -67,6 +67,10 @@ const meta = (html: string, key: string): string | null => {
   }
   return null;
 };
+// Platform names a page carries as its "site", which say nothing about whose forecast it is.
+const PLATFORMS = /^(gist|github|substack|medium|wordpress(\.com)?|blogger|ghost|tumblr|notion|beehiiv|buttondown|mastodon|x|twitter|linkedin|bluesky|reddit|hacker news|youtube)$/i;
+/** On a gist, the owner is the first part of the path. */
+const gistOwner = (url: string) => { const u = new URL(url); return u.hostname === 'gist.github.com' ? u.pathname.split('/')[1] || null : null; };
 const clip = (s: string | null, n = 80) => (s ? s.replace(/\s+/g, ' ').trim().slice(0, n) || null : null);
 
 function preview(c: ClaimBlock, page: string): Preview {
@@ -89,7 +93,8 @@ export function inspect(url: string, body: string, contentType = ''): Inspection
   }
   const claims = blocksIn(body).claims.map((c) => c.value).filter((c) => c.claim).map((c) => preview(c, url));
   const title = clip(meta(body, 'og:title') ?? (/<title[^>]*>([\s\S]*?)<\/title>/i.exec(body)?.[1] ? decode(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(body)![1]) : null), 120);
-  const author = meta(body, 'author') ?? meta(body, 'twitter:creator') ?? meta(body, 'og:site_name');
+  const site = meta(body, 'og:site_name');
+  const author = meta(body, 'author') ?? meta(body, 'twitter:creator') ?? gistOwner(url) ?? (site && !PLATFORMS.test(site.trim()) ? site : null);
   // A blyg's item page points at its item document (Blygger §5); then the
   // whole blyg is what to follow, read the way the scan reads blygs.
   for (const m of body.matchAll(/<link\b[^>]*>/gi)) {

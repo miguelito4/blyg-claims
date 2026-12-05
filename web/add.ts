@@ -78,7 +78,7 @@ function body(): string {
         <div class="found-list">${f.claims.slice(0, 6).map(card).join('')}${n > 6 ? `<p class="muted">…and ${n - 6} more.</p>` : ''}</div>
         <label class="who">Whose ${n === 1 ? 'forecast is this' : 'forecasts are these'}?
           <input type="text" data-add-by maxlength="80" value="${h(A.by)}" placeholder="Your name, as you'd like it shown"></label>
-        ${f.feed && f.kind === 'page' ? `<label class="follow"><input type="checkbox" data-add-follow ${A.follow ? 'checked' : ''}> Also follow ${h(host(f.feed))}'s feed, so your next forecasts show up by themselves.</label>` : ''}
+        ${f.feed && f.kind === 'page' ? `<label class="follow"><input type="checkbox" data-add-follow ${A.follow ? 'checked' : ''}> Also follow the feed at ${h(f.feed.replace(/^https?:\/\/(www\.)?/, '').replace(/\.(atom|rss|xml)$/, ''))}, so your next forecasts there show up by themselves.</label>` : ''}
         ${f.kind === 'feed' ? '<p class="hint">This is a feed: every post in it with a forecast counts, now and from now on.</p>' : ''}
         ${f.kind === 'blyg' ? `<p class="hint">This is a blyg, so Blyggi follows ${h(host(f.url))} as a whole: every claim on it counts, now and later, and pinned ones count most.</p>` : ''}
         <div class="actions"><button type="button" class="primary" data-add-go ${A.phase === 'adding' ? 'disabled' : ''}>${A.phase === 'adding' ? 'Putting it on the record…' : 'Put it on the record'}</button>

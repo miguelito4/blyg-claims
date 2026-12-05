@@ -147,3 +147,10 @@ test('a blyg item page: follow the whole blyg', () => {
   assert.equal(r.claims.length, 1);
   assert.equal(r.feed, null);
 });
+
+test('a platform name is not a person: a gist is its owner, Substack is not an author', () => {
+  const gist = `<html><head><meta property="og:site_name" content="Gist"><title>sec-championship.md</title></head><body>${block}</body></html>`;
+  assert.equal(inspect('https://gist.github.com/miguelito4/fe3612dc1e127411bc83fc476f7e058c', gist).by, 'miguelito4');
+  const sub = `<html><head><meta property="og:site_name" content="Substack"></head><body>${block}</body></html>`;
+  assert.equal(inspect('https://jo.substack.com/p/x', sub).by, 'jo.substack.com');
+});
