@@ -4,11 +4,11 @@
 
 import { findBlyg } from './oauth.ts';
 import { parseContent } from '../extension/ui/core/parse.ts';
-import { resolvesBy } from '../extension/ui/core/check.ts';
+import { decidedBy, sameClaim, statusOf, type Status } from '../extension/ui/core/record.ts';
 import { scoreClaim, summarize, type Summary } from '../extension/ui/core/score.ts';
 import type { ClaimBlock, ResolutionBlock } from '../extension/ui/core/types.ts';
 
-export type RecordStatus = 'open' | 'due' | 'resolved' | 'void' | 'record' | 'withdrawn';
+export type RecordStatus = Status;
 
 export interface RecordedClaim {
   id: string;
@@ -31,9 +31,6 @@ export interface TrackRecord {
   claims: RecordedClaim[];
   summary: Summary;
 }
-
-const KEYS = ['claim', 'shape', 'probability', 'pick', 'outcomes', 'size', 'range', 'confidence', 'resolves_by', 'check', 'voids_if'] as const;
-const same = (a: ClaimBlock, b: ClaimBlock) => KEYS.every((k) => JSON.stringify(a[k]) === JSON.stringify(b[k]));
 
 async function sha256(text: string): Promise<string> {
   const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
@@ -75,23 +72,18 @@ export async function loadRecord(input: string, today: string, onProgress?: (don
         const claim = base?.claim ?? current.claims[0]?.value;
         if (!claim) continue;
         const resolution = current.resolutions[0]?.value ?? null;
-        const shape = claim.shape ?? 'binary';
-        const status: RecordStatus = doc.kind === 'withdrawn' ? 'withdrawn'
-          : resolution ? (resolution.outcome === 'void' ? 'void' : 'resolved')
-          : shape === 'record' ? 'record'
-          : claim.resolves_by <= today ? 'due' : 'open';
-        const check = claim.check;
+        const status = statusOf(claim, resolution, doc.kind === 'withdrawn', today);
         claims.push({
           id: e.id,
           url: new URL(doc.page ?? `${doc.kind === 'thread' ? 't' : 'f'}/${e.id}/`, origin).href,
           claim,
           resolution,
           status,
-          decidedBy: !check || (check.oracle === 'judgment' && check.by === 'author') ? 'author' : resolvesBy(check),
+          decidedBy: decidedBy(claim),
           pinnedVersion: base?.version ?? null,
           hashOk: base ? base.hashOk : null,
           pinnedAt: base?.at ?? null,
-          changed: Boolean(base && current.claims[0] && !same(base.claim, current.claims[0].value)),
+          changed: Boolean(base && current.claims[0] && !sameClaim(base.claim, current.claims[0].value)),
         });
       } catch {
         /* an item that can't be read is skipped */
