@@ -21,7 +21,8 @@ export interface Preview {
 
 export interface Inspection {
   url: string;
-  kind: 'feed' | 'page';
+  /** A blyg is followed whole: every claim on it, now and later, pinned ones counting most. */
+  kind: 'blyg' | 'feed' | 'page';
   /** The page's or feed's own title, for "Found it on …". */
   title: string | null;
   /** A best guess at whose forecasts these are, for the reader to confirm or change. */
@@ -89,6 +90,14 @@ export function inspect(url: string, body: string, contentType = ''): Inspection
   const claims = blocksIn(body).claims.map((c) => c.value).filter((c) => c.claim).map((c) => preview(c, url));
   const title = clip(meta(body, 'og:title') ?? (/<title[^>]*>([\s\S]*?)<\/title>/i.exec(body)?.[1] ? decode(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(body)![1]) : null), 120);
   const author = meta(body, 'author') ?? meta(body, 'twitter:creator') ?? meta(body, 'og:site_name');
+  // A blyg's item page points at its item document (Blygger §5); then the
+  // whole blyg is what to follow, read the way the scan reads blygs.
+  for (const m of body.matchAll(/<link\b[^>]*>/gi)) {
+    if (!/rel\s*=\s*["']?alternate/i.test(m[0]) || !/type\s*=\s*["']application\/json/i.test(m[0])) continue;
+    const href = attr(m[0], 'href');
+    const at = href ? /^(.*\/)items\/[^/]+\.json$/.exec(new URL(href, url).href) : null;
+    if (at) return { url: at[1], kind: 'blyg', title, by: clip(meta(body, 'og:site_name') ?? author) ?? new URL(url).hostname, claims, feed: null };
+  }
   let feed: string | null = null;
   for (const m of body.matchAll(/<link\b[^>]*>/gi)) {
     if (!/rel\s*=\s*["']?alternate/i.test(m[0]) || !/type\s*=\s*["']application\/(rss|atom)\+xml/i.test(m[0])) continue;
@@ -102,7 +111,7 @@ export function inspect(url: string, body: string, contentType = ''): Inspection
 
 export interface Addition {
   url: string;
-  kind: 'feed' | 'page';
+  kind: 'blyg' | 'feed' | 'page';
   by?: string;
 }
 

@@ -135,3 +135,15 @@ test('worker: someone else committed in between: it reads again and retries', as
   assert.equal(state.puts, 2);
   assert.equal(JSON.parse(state.file).sources.length, 1);
 });
+
+test('a blyg item page: follow the whole blyg', () => {
+  const html = `<html><head><title>Hackathon week</title><meta property="og:site_name" content="Mike Casey's Blyg">
+    <link rel="alternate" type="application/rss+xml" href="https://caseyjr.org/blyg/feed.xml">
+    <link rel="alternate" type="application/json" href="https://caseyjr.org/blyg/items/08sexhmqfwe8w9tk7n47gndcdf.json"></head><body>${block}</body></html>`;
+  const r = inspect('https://caseyjr.org/blyg/t/08sexhmqfwe8w9tk7n47gndcdf/', html);
+  assert.equal(r.kind, 'blyg');
+  assert.equal(r.url, 'https://caseyjr.org/blyg/');
+  assert.equal(r.by, "Mike Casey's Blyg");
+  assert.equal(r.claims.length, 1);
+  assert.equal(r.feed, null);
+});
