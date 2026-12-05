@@ -160,6 +160,8 @@ function forkWhat(): string {
 let reading: Reading | null = null;
 let readingState: 'idle' | 'loading' | 'none' | 'ok' = 'idle';
 let conn: Connection | null = savedConnection();
+/** Where a claim posted outside a blyg is handed to Blyggi: an issue form the scan's bot reads. */
+const SUBMIT = 'https://github.com/miguelito4/blyg-claims/issues/new?template=add-claim.yml';
 let blygInput = '';
 let notice: { kind: 'error' | 'ok'; text: string } | null = null;
 let published: Published | null = null;
@@ -447,7 +449,7 @@ function refresh(): void {
     </div>
     <div class="actions">
       ${conn ? `<button type="button" class="primary" data-publish${stops.length || busy ? ' disabled' : ''}>${busy ? 'Publishing…' : `Publish and pin to ${h(conn.origin.replace(/^https?:\/\//, ''))}`}</button>`
-        : `<p class="hint">Connect your blyg at the top to publish, or copy the block into any blyg.</p>`}
+        : `<p class="hint">Connect your blyg at the top to publish and pin it. <b>No blyg?</b> Copy the block, post it anywhere public (a blog, Substack, a gist) as a code block, then <a href="${SUBMIT}" target="_blank" rel="noopener">send Blyggi the link</a>. It counts from the day Blyggi first sees it.</p>`}
       <button type="button" data-copy${stops.length ? ' disabled' : ''}>Copy the block</button>
       <button type="button" class="link" data-json>${S.showJson ? 'Hide' : 'Show'} what gets published</button>
     </div>
@@ -786,7 +788,7 @@ app.addEventListener('click', async (e) => {
     const text = finalMarkdown();
     try {
       await navigator.clipboard.writeText(text);
-      notice = { kind: 'ok', text: 'Copied. Paste it into a new item on any blyg, publish, and pin that version.' };
+      notice = { kind: 'ok', text: conn ? 'Copied. Paste it into a new item on any blyg, publish, and pin that version.' : 'Copied. Post it anywhere public as a code block, then send Blyggi the link (the link is under the buttons).' };
     } catch {
       S.showJson = true;
       notice = { kind: 'error', text: 'Your browser blocked copying. Select the text under "what gets published" and copy it.' };

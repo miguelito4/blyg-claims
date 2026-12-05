@@ -1,0 +1,33 @@
+name: Add a claim or a feed
+description: Point Blyggi at a forecast posted anywhere (a blog, Substack, gist), or at a feed whose posts carry claims.
+title: "Add: "
+labels: ["source"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Blyggi reads claim blocks wherever they're published. Post your claim block (from blyggi.com/new, "No blyg?") somewhere public, then paste the link here. A bot checks the link for a claim block and adds it; this issue closes itself.
+
+        A forecast that isn't pinned on a blyg is dated by when Blyggi first sees it, not by the date on the post.
+  - type: input
+    id: url
+    attributes:
+      label: Link
+      description: The post, page or gist with the claim block, or a feed (RSS/Atom).
+      placeholder: https://you.substack.com/p/my-forecast
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is it?
+      options:
+        - A post or page
+        - A feed (every post in it is read)
+    validations:
+      required: true
+  - type: input
+    id: by
+    attributes:
+      label: Whose forecast (optional)
+      description: Only if the page doesn't say, for example a page quoting someone else's forecast.

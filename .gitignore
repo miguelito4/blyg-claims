@@ -4,3 +4,5 @@ out/
 .DS_Store
 *.log
 _site/
+.ledger/
+.added

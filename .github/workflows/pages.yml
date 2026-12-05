@@ -6,7 +6,8 @@ on:
   schedule:
     - cron: '17 */6 * * *'
 permissions:
-  contents: read
+  # write: the scan commits its first-seen ledger and data to the ledger branch.
+  contents: write
   pages: write
   id-token: write
 concurrency:
@@ -27,9 +28,31 @@ jobs:
           path: .cache/scan
           key: scan-${{ github.run_id }}
           restore-keys: scan-
-      - run: node scripts/claims.ts _site/claims.json --cache .cache/scan
+      # The first-seen ledger dates every claim that isn't pinned. It lives on
+      # its own branch so each scan is a commit: git history is the witness.
+      - name: Read the ledger
+        run: |
+          mkdir -p .ledger
+          if git fetch --depth=1 origin ledger 2>/dev/null; then git show origin/ledger:seen.json > .ledger/seen.json || echo '{}' > .ledger/seen.json; else echo '{}' > .ledger/seen.json; fi
+      - run: node scripts/claims.ts _site/claims.json --cache .cache/scan --seen .ledger/seen.json
         timeout-minutes: 4
         continue-on-error: true
+      - name: Commit the ledger
+        if: github.event_name != 'pull_request'
+        continue-on-error: true
+        run: |
+          [ -f _site/claims.json ] || exit 0
+          cp _site/claims.json .ledger/claims.json
+          cd .ledger
+          git init -q -b ledger
+          git config user.name "blyggi-scan"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          if git fetch -q --depth=50 origin ledger; then git reset -q --soft origin/ledger; fi
+          git add seen.json claims.json
+          git diff --cached --quiet && exit 0
+          git commit -qm "Scan $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q origin HEAD:ledger
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

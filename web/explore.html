@@ -145,9 +145,9 @@ a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{ou
 </header>
 <section class="hero">
   <div class="wrap">
-    <span class="kicker"><i></i>Read from public blygs</span>
+    <span class="kicker"><i></i>Read from blygs and the open web</span>
     <h1>Every claim,<br>on the record.</h1>
-    <p class="lede">What people said would happen, how sure they were, when it comes due and how it turned out. Pinned on their own blygs, so nobody can quietly change their mind.</p>
+    <p class="lede">What people said would happen, how sure they were, when it comes due and how it turned out. Pinned on a blyg, nobody can quietly change their mind; posted anywhere else, it's dated from the day Blyggi first saw it.</p>
     <div class="stats" id="stats"></div>
     <p class="fresh" id="fresh"></p>
     <div class="next" id="next" aria-label="Coming due next"></div>
@@ -167,10 +167,11 @@ a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{ou
         <div class="group"><h3>Topic</h3><div class="chips" data-f="topic"></div></div>
         <div class="group"><h3>Kind</h3><div class="chips" data-f="kind"></div></div>
         <div class="group"><h3>Decided by</h3><div class="chips" data-f="decided"></div></div>
-        <div class="group"><h3>Blyg</h3><select id="blyg" aria-label="Blyg"><option value="">All blygs</option></select></div>
+        <div class="group"><h3>Evidence</h3><div class="chips" data-f="tier"></div></div>
+        <div class="group"><h3>Who</h3><select id="blyg" aria-label="Who"><option value="">Everyone</option></select></div>
         <div class="group"><h3>Sort</h3><select id="sort" aria-label="Sort">
           <option value="due">Coming due first</option>
-          <option value="new">Newest pinned</option>
+          <option value="new">Newest</option>
           <option value="bold">Boldest (most confident)</option>
           <option value="far">Furthest out</option>
         </select></div>
@@ -197,24 +198,28 @@ a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{ou
   const ago = (iso) => { const m = Math.round((Date.now() - new Date(iso)) / 6e4); return m < 60 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} hours ago` : `${Math.round(m / 1440)} days ago`; };
   const host = (o) => o.replace(/^https?:\/\//, '').replace(/\/$/, '');
 
+  // How strong the evidence is (scan: tier). Older claims.json files have no tier.
+  const TIER = { pinned: 'Pinned on a blyg', published: 'Posted, not pinned', linked: 'Submitted link' };
+  const tierOf = (c) => c.tier || (c.pinned ? 'pinned' : 'published');
+  const dated = (c) => c.pinnedAt || c.seenAt || '';
   const KIND = { binary: 'Yes or no', one: 'Pick one', set: 'Which make it', order: 'Ranking', quantity: 'A number', record: 'Just recorded' };
   const STATUS = { open: 'Open', due: 'Due', resolved: 'Resolved', void: 'Void', record: 'On record', withdrawn: 'Withdrawn' };
   const DECIDED = { automatic: 'Data', record: 'Official record', judgment: 'Named judges', author: 'The author' };
   const kindOf = (c) => c.shape === 'choice' ? (c.pick || 'one') : c.shape;
   const SHAPE_Q = { binary: ['binary', ''], one: ['choice', 'one'], set: ['choice', 'set'], order: ['choice', 'order'], quantity: ['quantity', ''], record: ['record', ''] };
 
-  const F = { status: new Set(), topic: new Set(), kind: new Set(), decided: new Set(), blyg: '', q: '', sort: 'due' };
+  const F = { status: new Set(), topic: new Set(), kind: new Set(), decided: new Set(), tier: new Set(), blyg: '', q: '', sort: 'due' };
   let DATA = null;
 
   const readUrl = () => {
     const p = new URLSearchParams(location.search);
-    for (const k of ['status', 'topic', 'kind', 'decided']) F[k] = new Set((p.get(k) || '').split(',').filter(Boolean));
+    for (const k of ['status', 'topic', 'kind', 'decided', 'tier']) F[k] = new Set((p.get(k) || '').split(',').filter(Boolean));
     F.blyg = p.get('blyg') || ''; F.q = p.get('q') || ''; F.sort = p.get('sort') || 'due';
     if (p.get('tab') === 'records') tab('board');
   };
   const writeUrl = () => {
     const p = new URLSearchParams();
-    for (const k of ['status', 'topic', 'kind', 'decided']) if (F[k].size) p.set(k, [...F[k]].join(','));
+    for (const k of ['status', 'topic', 'kind', 'decided', 'tier']) if (F[k].size) p.set(k, [...F[k]].join(','));
     if (F.blyg) p.set('blyg', F.blyg);
     if (F.q) p.set('q', F.q);
     if (F.sort !== 'due') p.set('sort', F.sort);
@@ -228,6 +233,7 @@ a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{ou
     if (skip !== 'topic' && F.topic.size && !c.topics.some((t) => F.topic.has(t))) return false;
     if (skip !== 'kind' && F.kind.size && !F.kind.has(kindOf(c))) return false;
     if (skip !== 'decided' && F.decided.size && !F.decided.has(c.decidedBy)) return false;
+    if (skip !== 'tier' && F.tier.size && !F.tier.has(tierOf(c))) return false;
     if (F.blyg && c.origin !== F.blyg) return false;
     if (F.q && !(c.claim + ' ' + c.blyg + ' ' + c.check).toLowerCase().includes(F.q.toLowerCase())) return false;
     return true;
@@ -235,7 +241,7 @@ a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{ou
   const conf = (c) => { const m = /(\d+)%/.exec(c.sure); if (!m) return 0; const p = +m[1] / 100; return Math.max(p, 1 - p); };
   const SORTS = {
     due: (a, b) => (a.resolved - b.resolved) || a.by.localeCompare(b.by),
-    new: (a, b) => (b.pinnedAt || '').localeCompare(a.pinnedAt || ''),
+    new: (a, b) => dated(b).localeCompare(dated(a)),
     bold: (a, b) => conf(b) - conf(a),
     far: (a, b) => b.by.localeCompare(a.by),
   };
@@ -256,7 +262,7 @@ a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{ou
     const ps = members.map((m) => /^(\d+)%$/.exec(m.sure)).filter(Boolean).map((m) => +m[1]);
     const spread = ps.length === members.length && ps.length > 1
       ? `<p class="spread">Average <b>${Math.round(ps.reduce((a, b) => a + b, 0) / ps.length)}%</b> · range ${Math.min(...ps)}–${Math.max(...ps)}%</p>` : '';
-    return `<div class="forecasts"><h4>${members.length} forecasts</h4>${spread}<ul>${members.map((m) => `<li><a href="${esc(m.page)}">${esc(m.blyg)}</a><b>${esc(m.sure)}</b><span class="${m.pinned ? 'ok' : 'warn'}" title="${m.pinned ? 'Pinned' : 'Not pinned yet'}">${m.pinned ? '●' : '○'}</span></li>`).join('')}</ul></div>`;
+    return `<div class="forecasts"><h4>${members.length} forecasts</h4>${spread}<ul>${members.map((m) => `<li><a href="${esc(m.page)}">${esc(m.blyg)}</a><b>${esc(m.sure)}</b><span class="${m.pinned ? 'ok' : 'warn'}" title="${esc(TIER[tierOf(m)])}">${m.pinned ? '●' : '○'}</span></li>`).join('')}</ul></div>`;
   };
 
   const card = (c, i, members = [c]) => {
@@ -269,13 +275,13 @@ a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{ou
       : `/new/?${new URLSearchParams({ q: c.claim, shape, ...(pick ? { pick } : {}) })}`;
     const seal = c.pinned
       ? `<span class="ok">● Pinned v${c.pinnedVersion}${c.pinnedAt ? ' · ' + esc(fmt(c.pinnedAt.slice(0, 10))) : ''}</span>${c.hashOk ? '<span class="ok">Hash ✓</span>' : '<span class="bad">Hash doesn\'t match</span>'}${c.changed ? '<span class="bad">Edited after pinning; the pinned version counts</span>' : ''}`
-      : '<span class="warn">○ Not pinned yet: the author can still change it</span>';
+      : `<span class="warn" title="Not pinned, so the author can still change it. Blyggi dates it from the first scan that saw it.">○ ${esc(TIER[tierOf(c)])}${c.seenAt ? ' · first seen ' + esc(fmt(c.seenAt.slice(0, 10))) : ''}</span>`;
     return `<article class="card" style="animation-delay:${Math.min(i, 12) * 30}ms">
       <div class="row"><span class="badge ${c.status}">${STATUS[c.status]}</span>${c.topics.map((t) => `<button class="tag" data-topic="${esc(t)}">${esc(t)}</button>`).join('')}</div>
       <p class="stmt">${esc(c.claim)}</p>
       <div><div class="sure${c.sure.length > 12 ? ' long' : ''}">${esc(c.sure)}</div>${p ? `<div class="bar" aria-hidden="true"><i style="width:${p[1]}%"></i></div>` : ''}</div>
       <div class="meta">
-        <span><a href="/record/?blyg=${encodeURIComponent(host(c.origin))}" title="Track record">${esc(c.blyg)}</a> · ${esc(KIND[k] || k)}</span>
+        <span><a href="${(c.source || 'blyg') === 'blyg' ? `/record/?blyg=${encodeURIComponent(host(c.origin))}` : `?blyg=${encodeURIComponent(c.origin)}`}" title="${(c.source || 'blyg') === 'blyg' ? 'Track record' : 'All their claims'}">${esc(c.blyg)}</a> · ${esc(KIND[k] || k)}</span>
         <span>${c.status === 'record' ? 'Recorded' : 'Due'} <b>${esc(fmt(c.by))}</b>${c.resolved ? '' : ' · ' + esc(until(c.by))}</span>
         <span class="crit" title="${esc(c.check)}">Checked by: ${esc(c.check)}</span>
       </div>
@@ -292,6 +298,7 @@ a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{ou
     chips('topic', null, (c) => c.topics);
     chips('kind', KIND, (c) => [kindOf(c)]);
     chips('decided', DECIDED, (c) => [c.decidedBy]);
+    chips('tier', TIER, (c) => [tierOf(c)]);
     // One card per claim: a claim and its forks share a group, led by the original where the scan has it.
     const groups = [];
     const at = new Map();
@@ -314,10 +321,10 @@ a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{ou
     const firstDue = DATA.claims.filter((c) => c.status === 'open' || c.status === 'due').map((c) => c.by).sort()[0];
     $('boardBody').innerHTML = `
       <table>
-        <thead><tr><th>#</th><th>Blyg</th><th>Claims</th><th class="hide-sm">Pinned</th><th>Resolved</th><th>Brier</th><th class="hide-sm"></th></tr></thead>
+        <thead><tr><th>#</th><th>Who</th><th>Claims</th><th class="hide-sm">Pinned</th><th>Resolved</th><th>Brier</th><th class="hide-sm"></th></tr></thead>
         <tbody>${rows.map((r, i) => `<tr>
           <td class="rank">${i + 1}</td>
-          <td><a href="/record/?blyg=${encodeURIComponent(host(r.origin))}" style="font-weight:700;text-decoration:none">${esc(r.blyg)}</a><span class="sub">${esc(host(r.origin))}</span></td>
+          <td><a href="${(r.source || 'blyg') === 'blyg' ? `/record/?blyg=${encodeURIComponent(host(r.origin))}` : `/explore/?blyg=${encodeURIComponent(r.origin)}`}" style="font-weight:700;text-decoration:none">${esc(r.blyg)}</a><span class="sub">${esc(host(r.origin))}</span></td>
           <td class="num">${r.claims}</td>
           <td class="num hide-sm">${r.claims ? Math.round(100 * r.pinned / r.claims) : 0}%<span class="sub">${r.pinned} pinned</span></td>
           <td class="num">${r.resolved}</td>
@@ -325,7 +332,7 @@ a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{ou
           <td class="hide-sm"><a class="btn" href="/explore/?blyg=${encodeURIComponent(r.origin)}">Their claims</a></td>
         </tr>`).join('')}</tbody>
       </table>
-      <p class="note">${anyScored ? 'Ranked by how many forecasts have been scored, then by Brier score (lower is better; always guessing 50% scores 0.250).' : `Nobody has been scored yet: the first claim comes due ${firstDue ? esc(fmt(firstDue)) : 'soon'}. Rankings start when claims resolve.`} Only the earliest pinned version of each claim counts. Rankings, ranges and probabilities are scored separately; full detail is on each track record.</p>`;
+      <p class="note">${anyScored ? 'Ranked by how many forecasts have been scored, then by Brier score (lower is better; always guessing 50% scores 0.250).' : `Nobody has been scored yet: the first claim comes due ${firstDue ? esc(fmt(firstDue)) : 'soon'}. Rankings start when claims resolve.`} A pinned claim counts as first pinned; anything else counts as Blyggi first saw it, and the Pinned column shows how much of each record is pinned. Rankings, ranges and probabilities are scored separately; full detail is on each track record.</p>`;
   };
 
   const tab = (which) => {
@@ -339,7 +346,7 @@ a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{ou
   $('q').oninput = (e) => { F.q = e.target.value.trim(); render(); };
   $('blyg').onchange = (e) => { F.blyg = e.target.value; render(); };
   $('sort').onchange = (e) => { F.sort = e.target.value; render(); };
-  $('clear').onclick = () => { for (const k of ['status', 'topic', 'kind', 'decided']) F[k].clear(); F.blyg = ''; F.q = ''; render(); };
+  $('clear').onclick = () => { for (const k of ['status', 'topic', 'kind', 'decided', 'tier']) F[k].clear(); F.blyg = ''; F.q = ''; render(); };
   $('toggle').onclick = () => { const f = $('filters'), open = f.dataset.open !== 'true'; f.dataset.open = open; $('toggle').setAttribute('aria-expanded', open); };
 
   fetch('/claims.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : Promise.reject(r.status)).then((d) => {
@@ -347,10 +354,10 @@ a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{ou
     DATA = d;
     const n = (s) => d.claims.filter((c) => c.status === s).length;
     $('stats').innerHTML = [
-      [d.claims.length, 'claims'], [d.blygs.length, d.blygs.length === 1 ? 'blyg with claims' : 'blygs with claims'],
+      [d.claims.length, 'claims'], [d.blygs.length, d.blygs.length === 1 ? 'forecaster' : 'forecasters'],
       [n('open'), 'open'], [n('due'), 'due now', 'due'], [n('resolved') + n('void'), 'resolved'],
     ].map(([v, l, cls]) => `<div class="stat ${cls || ''}"><b>${v}</b><span>${l}</span></div>`).join('');
-    $('fresh').textContent = `Read ${d.scanned} blygs ${ago(d.at)}. Refreshed every six hours.`;
+    $('fresh').textContent = `Read ${d.scanned} sources ${ago(d.at)}. Refreshed every six hours.`;
     const soon = d.claims.filter((c) => c.status === 'open' || c.status === 'due').sort((a, b) => a.by.localeCompare(b.by)).slice(0, 3);
     $('next').innerHTML = soon.map((c) => `<a href="${esc(c.page)}"><span class="when">${c.status === 'due' ? 'Due now' : 'Due ' + esc(until(c.by))} · ${esc(c.sure)}</span><span class="what">${esc(c.claim)}</span></a>`).join('');
     const blygs = [...new Set(d.claims.map((c) => c.origin))];
