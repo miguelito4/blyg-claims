@@ -22,7 +22,14 @@ jobs:
         with:
           node-version: 22
       - run: npm test
+      # Where Pages serves the site: blyggi.com here; a fork's own address
+      # (https://<owner>.github.io/<repo>) without a custom domain.
+      - id: pages
+        uses: actions/configure-pages@v5
       - run: node scripts/build.mjs
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}
       - uses: actions/cache@v4
         with:
           path: .cache/scan

@@ -16,6 +16,16 @@ const VERSION = (() => {
 })();
 
 const OUT = '_site';
+// Where the site is served. The pages workflow passes what GitHub Pages
+// reports: https://blyggi.com for this repository, or a fork's
+// https://<owner>.github.io/<repo> (base path /<repo>). Every root-relative
+// address in the pages is rewritten under the base path, so a fork works
+// without a custom domain.
+const SITE = (process.env.SITE_URL || 'https://blyggi.com').replace(/\/+$/, '');
+const BASE = (process.env.BASE_PATH || '').replace(/\/+$/, '');
+const ROOTED = /(["'`(=])\/(app\/|new\/|explore\/|record\/|brand\/|claims\.json|favicon\.ico|site\.webmanifest)/g;
+const rebase = (text) => (BASE ? text.replace(ROOTED, `$1${BASE}/$2`) : text);
+const write = (path, text) => writeFile(path, rebase(text));
 // The composer lives at /app/. /new/ and the site root send people there
 // until the landing page exists; /new/ is the address to share.
 const APP = join(OUT, 'app');
@@ -29,13 +39,12 @@ for (const dir of SOURCES) {
     const js = stripTypeScriptTypes(ts, { mode: 'strip' }).replace(/(from\s+['"][^'"]+)\.ts(['"])/g, `$1.js?v=${VERSION}$2`);
     const out = join(APP, dir, name.replace(/\.ts$/, '.js'));
     await mkdir(dirname(out), { recursive: true });
-    await writeFile(out, js);
+    await write(out, js);
   }
 }
 // Icons and link previews. Every page people share gets its own title,
 // description and image; crawlers don't follow the /new/ and /record/
 // redirects, so those pages carry the tags too.
-const SITE = 'https://blyggi.com';
 const PAGES = {
   home: { path: '/', title: 'Blyggi: say it, pin it, get scored', desc: 'Make a forecast anyone can check, pinned on your own blyg. Your track record builds in public, claim by claim.', image: 'og-home.png' },
   new: { path: '/new/', title: 'Make a claim · Blyggi', desc: 'Write a forecast in plain words. Blyggi makes it checkable, then publishes and pins it on your own blyg.', image: 'og-new.png' },
@@ -74,11 +83,11 @@ const withHead = (html, key, theme) => html
   .replace('</head>', `${head(key, theme)}\n</head>`);
 
 const html = (await readFile('web/index.html', 'utf8')).replace('./web/app.js', `./web/app.js?v=${VERSION}`).replace('./style.css', `./style.css?v=${VERSION}`);
-await writeFile(join(APP, 'index.html'), withHead(html, 'new', '#0B0B0A'));
+await write(join(APP, 'index.html'), withHead(html, 'new', '#0B0B0A'));
 await copyFile('web/style.css', join(APP, 'style.css'));
-await writeFile(join(OUT, 'index.html'), withHead(await readFile('web/landing.html', 'utf8'), 'home'));
+await write(join(OUT, 'index.html'), withHead(await readFile('web/landing.html', 'utf8'), 'home'));
 await mkdir(join(OUT, 'explore'), { recursive: true });
-await writeFile(join(OUT, 'explore', 'index.html'), withHead(await readFile('web/explore.html', 'utf8'), 'explore', '#0B0B0A'));
+await write(join(OUT, 'explore', 'index.html'), withHead(await readFile('web/explore.html', 'utf8'), 'explore', '#0B0B0A'));
 const forward = (key, to) => `<!doctype html>
 <html lang="en">
 <head>
@@ -93,12 +102,12 @@ ${head(key, '#0B0B0A')}
 </html>`;
 for (const key of ['new', 'record']) {
   await mkdir(join(OUT, key), { recursive: true });
-  await writeFile(join(OUT, key, 'index.html'), forward(key, '/app/'));
+  await write(join(OUT, key, 'index.html'), forward(key, '/app/'));
 }
 await mkdir(join(OUT, 'brand'), { recursive: true });
 for (const name of await readdir('web/brand')) await copyFile(join('web/brand', name), join(OUT, 'brand', name));
 await copyFile('web/favicon.ico', join(OUT, 'favicon.ico'));
-await writeFile(join(OUT, 'site.webmanifest'), JSON.stringify({
+await write(join(OUT, 'site.webmanifest'), JSON.stringify({
   name: 'Blyggi',
   short_name: 'Blyggi',
   description: PAGES.home.desc,
@@ -113,4 +122,4 @@ await writeFile(join(OUT, 'site.webmanifest'), JSON.stringify({
   ],
 }, null, 1));
 await writeFile(join(OUT, '.nojekyll'), '');
-console.log(`built ${OUT}/ (version ${VERSION})`);
+console.log(`built ${OUT}/ (version ${VERSION}, ${SITE}${BASE ? `, base path ${BASE}` : ''})`);
