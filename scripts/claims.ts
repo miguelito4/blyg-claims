@@ -12,6 +12,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { BlygReader } from '../src/fetch.ts';
 import { groupKeys, reference } from '../src/group.ts';
 import { collect } from '../src/collect.ts';
+import { classify, topicsFor, type TopicLedger } from '../src/topics.ts';
 import { blocksIn, parseFeed, readSources, seenKey, witness, type Seen, type Source, type Tier } from '../src/sources.ts';
 import { parseContent } from '../extension/ui/core/parse.ts';
 import { shapeOf } from '../extension/ui/core/shapes.ts';
@@ -30,6 +31,8 @@ const cacheAt = args.indexOf('--cache');
 const CACHE = cacheAt >= 0 ? args.splice(cacheAt, 2)[1] : null;
 const seenAt = args.indexOf('--seen');
 const SEEN = seenAt >= 0 ? args.splice(seenAt, 2)[1] : null;
+const topicsAt = args.indexOf('--topics');
+const TOPICS_AT = topicsAt >= 0 ? args.splice(topicsAt, 2)[1] : null;
 const sourcesAt = args.indexOf('--sources');
 const SOURCES = sourcesAt >= 0 ? args.splice(sourcesAt, 2)[1] : 'sources.json';
 const NOW = new Date().toISOString();
@@ -92,25 +95,6 @@ export interface ExploreBlyg {
 }
 
 export const sure = (v: Record<string, any>) => sureOf(v as ClaimBlock);
-
-// Topics are a rough first pass from the words of the claim, so the explorer
-// can be browsed by subject before writers tag anything themselves.
-const TOPICS: [string, RegExp][] = [
-  ['Sports', /\b(bowl|league|cup|championship|nfl|nba|mlb|nhl|premier|cricket|football|soccer|rugby|tennis|olympics?|playoffs?|world series|grand prix|formula 1|f1|ashes|wimbledon|super bowl)\b/i],
-  ['AI', /\b(ai|a\.i\.|llms?|gpt[-\w]*|claude|gemini|open[- ]weights?|agi|lmarena|machine learning|neural|frontier models?|language models?)\b/i],
-  ['Markets', /\b(stocks?|market caps?|nasdaq|s&p|dow|bitcoin|btc|ether(eum)?|crypto|ipo|valuation|share price|bond yields?|treasur(y|ies)|oil price)\b/i],
-  ['Economy', /\b(inflation|cpi|gdp|recession|unemployment|wages?|earnings|jobs|poverty|interest rates?|fed|central bank|tariffs?|trade deficit|productivity)\b/i],
-  ['Science', /\b(proofs?|hypothesis|theorem|conjecture|physics|fusion|moon|mars|space|nasa|spacex|quantum|telescope|particle|genome)\b/i],
-  ['Health', /\b(vaccines?|disease|polio|malaria|cancer|clinical trials?|fda|ema|who|life expectancy|pandemic|drugs?|health|measles|obesity|glp-1)\b/i],
-  ['Climate & energy', /\b(renewables?|solar|wind power|emissions|co2|carbon|climate|temperatures?|electricity|coal|natural gas|nuclear power|batter(y|ies)|evs?|warming)\b/i],
-  ['Politics', /\b(elections?|president|prime minister|parliament|congress|senate|votes?|referendum|bill|legislation|supreme court|war|ceasefire|treaty|sanctions)\b/i],
-  ['Blygger', /\b(blygs?|blygger|hackathon|protocol institute)\b/i],
-];
-
-export function topics(text: string): string[] {
-  const t = TOPICS.filter(([, re]) => re.test(text)).map(([name]) => name);
-  return t.length ? t : ['Other'];
-}
 
 const hash = (s: string) => 'sha256:' + createHash('sha256').update(s).digest('hex');
 const KEYS = ['claim', 'shape', 'probability', 'pick', 'outcomes', 'size', 'range', 'confidence', 'resolves_by', 'check', 'voids_if'] as const;
@@ -175,7 +159,7 @@ function build(f: Found): { claim: ExploreClaim; score: ReturnType<typeof scoreC
       changed: f.changed,
       outcome: resolution ? describeOutcome(resolution) : null,
       brier,
-      topics: topics(String(claim.claim)),
+      topics: [],
       forkedFrom: f.forkedFrom,
       block: claim,
       group: '',
@@ -322,6 +306,13 @@ async function main() {
     if (!had || strength[c.tier] < strength[had.tier]) byPage.set(c.page, c);
   }
   const claims = [...byPage.values()];
+  // Topics: kept in the ledger once sorted; new claims sorted by a model when there's a key.
+  let ledger: TopicLedger = {};
+  if (TOPICS_AT) { try { ledger = JSON.parse(await readFile(TOPICS_AT, 'utf8')) as TopicLedger; } catch { ledger = {}; } }
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (key && TOPICS_AT) console.log(`topics: ${await classify(claims.map((c) => c.claim), ledger, key)} newly sorted`);
+  for (const c of claims) c.topics = topicsFor(c.claim, ledger);
+  if (TOPICS_AT) await writeFile(TOPICS_AT, JSON.stringify(ledger, Object.keys(ledger).sort(), 1) + '\n');
   if (!claims.length) throw new Error('no claims found');
   const keys = groupKeys(claims.map((c) => ({ origin: c.origin, id: c.id, forkedFrom: c.forkedFrom })));
   claims.forEach((c, i) => (c.group = keys[i]));
