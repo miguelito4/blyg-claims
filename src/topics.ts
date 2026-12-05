@@ -2,9 +2,10 @@
 //
 // Domains are the systems of the world a reader browses by (energy, food,
 // health, technology …), plus the arenas outside the economy (politics,
-// culture, sport, pure science). Each claim gets exactly one, by tests taken
-// in a fixed order; the first that applies wins. That order is what keeps
-// the domains from overlapping:
+// culture, sport, pure science). The domains don't overlap; a claim carries
+// one to three of them, because a claim can sit across systems (gene-editing
+// policy is Politics, Technology and Health). The first is its main domain,
+// found by tests taken in a fixed order, the first that applies winning:
 //   1. A competition's outcome: Sports & games.
 //   2. Decided by an election, legislature, court, war or diplomacy:
 //      Politics & geopolitics. (A sector regulator approving something stays
@@ -13,7 +14,7 @@
 //      indices, currencies, crypto, banks): Economy & finance.
 //   4. The state of one system, including any company in it (its revenue,
 //      its CEO, its product): that system. Nvidia's CEO and CoreWeave's
-//      revenue are Technology & AI.
+//      revenue are Technology.
 //   5. A research result outside those systems (proofs, physics, astronomy,
 //      space exploration): Science & math.
 //   6. Everything else (people's behavior, media, the arts, everyday life):
@@ -29,12 +30,12 @@
 // give a first pass.
 
 /** Bumped when the domains change, so every claim is sorted again. */
-export const TAXONOMY = 2;
+export const TAXONOMY = 3;
 
 export const DOMAINS = {
   'Politics & geopolitics': 'Elections, legislatures, courts, governments, diplomacy, war and security.',
   'Economy & finance': 'Economy-wide figures and the financial system: GDP, inflation, jobs data, interest rates, stock indices, currencies, crypto, banks.',
-  'Technology & AI': 'Compute, software, AI, connectivity, consumer electronics, protocols, and the companies that make them.',
+  'Technology': 'Compute, software, AI, connectivity, consumer electronics, protocols, and the companies that make them.',
   'Climate, energy & nature': 'Energy supply and power, emissions, climate and weather, oceans, ecosystems and biodiversity, and the companies in them.',
   'Food & agriculture': 'Farming, crops, livestock, food prices and supply, and the companies in them.',
   'Health & life sciences': 'Disease, medicine, drugs and their approval, biotech, public health, and the companies in them.',
@@ -47,7 +48,8 @@ export type Domain = keyof typeof DOMAINS;
 export const DOMAIN_NAMES = Object.keys(DOMAINS) as Domain[];
 
 export interface Sorted {
-  domain: Domain;
+  /** One to three, the main domain first. */
+  domains: Domain[];
   /** About the forecaster's own life or work, not the world at large. */
   own: boolean;
 }
@@ -61,15 +63,15 @@ const RULES: [Domain, RegExp][] = [
   ['Food & agriculture', /\b(crops?|wheat|corn|maize|rice|soy|harvest|farm(s|ing)?|livestock|cattle|food prices?|fertili[sz]er)\b/i],
   ['Climate, energy & nature', /\b(renewables?|solar|wind power|emissions|co2|carbon|climate|temperatures?|electricity|coal|natural gas|oil|nuclear power|batter(y|ies)|warming|hurricanes?|weather|oceans?|species|biodiversity|coral|forests?)\b/i],
   ['Industry & infrastructure', /\b(steel|cement|mining|lithium|copper|factor(y|ies)|manufacturing|railways?|ports?|shipping|airlines?|aviation|bridges?|highways?|evs?|cars?)\b/i],
-  ['Technology & AI', /\b(ai|llms?|gpt[-\w]*|claude|gemini|open[- ]weights?|agi|models?|software|apps?|terminal|coding|protocol|blygs?|blygger|nvidia|chips?|semiconductors?|data cent(er|re)s?)\b/i],
+  ['Technology', /\b(ai|llms?|gpt[-\w]*|claude|gemini|open[- ]weights?|agi|models?|software|apps?|terminal|coding|protocol|blygs?|blygger|nvidia|chips?|semiconductors?|data cent(er|re)s?)\b/i],
   ['Science & math', /\b(proofs?|hypothesis|theorem|conjecture|physics|fusion|moon|mars|space|nasa|quantum|telescope|particle|genome|sun)\b/i],
   ['Society & culture', /\b(movies?|films?|box office|album|novel|books?|think-?pieces?|magazine|tv|netflix|oscars?|pets?|haircut)\b/i],
 ];
 const OWN = /\b(I|I'm|I'll|my|we|our)\b/;
 
 export function ruleSort(text: string): Sorted {
-  const hit = RULES.find(([, re]) => re.test(text));
-  return { domain: hit ? hit[0] : 'Society & culture', own: OWN.test(text) };
+  const hits = RULES.filter(([, re]) => re.test(text)).map(([d]) => d).slice(0, 3);
+  return { domains: hits.length ? hits : ['Society & culture'], own: OWN.test(text) };
 }
 
 /** The ledger's key for a claim: its words, normalized. */
@@ -78,19 +80,21 @@ export const topicKey = (claim: string) => claim.trim().replace(/\s+/g, ' ').toL
 /** A model's answer, if it names a listed domain. */
 export function clean(value: unknown): Sorted | null {
   if (!value || typeof value !== 'object') return null;
-  const { domain, own } = value as Record<string, unknown>;
-  if (typeof domain !== 'string' || !(domain in DOMAINS)) return null;
-  return { domain: domain as Domain, own: own === true };
+  const { domains, own } = value as Record<string, unknown>;
+  if (!Array.isArray(domains)) return null;
+  const listed = [...new Set(domains.filter((d): d is Domain => typeof d === 'string' && d in DOMAINS))].slice(0, 3);
+  return listed.length ? { domains: listed, own: own === true } : null;
 }
 
 const PROMPT = `You sort forecasts for a public index of predictions.
 
 For each forecast give:
-- "domain": exactly one of the domains below. Take these tests in order; the first that applies decides.
+- "domains": one to three of the domains below, the main one first. Add a second or third only when the forecast genuinely turns on that system too (gene-editing policy: Politics & geopolitics, Health & life sciences, Technology). Most forecasts have one.
+  Choose the main domain by these tests in order; the first that applies decides.
   1. The outcome of a competition: Sports & games.
   2. Decided by an election, legislature, court, war or diplomacy: Politics & geopolitics. A sector regulator approving something stays with its system (a drug approval is Health & life sciences).
   3. An economy-wide or financial-system figure (GDP, inflation, jobs data, interest rates, stock indices, currencies, crypto, banks): Economy & finance.
-  4. The state of one system, including any company in it (its revenue, its leadership, its product): that system. Nvidia's CEO or CoreWeave's revenue: Technology & AI. A film's box office: Society & culture.
+  4. The state of one system, including any company in it (its revenue, its leadership, its product): that system. Nvidia's CEO or CoreWeave's revenue: Technology. A film's box office: Society & culture.
   5. A research result outside those systems (a proof, physics, astronomy, space exploration): Science & math.
   6. Anything else (people's behavior, media, the arts, everyday life): Society & culture.
 - "own": true only if the forecast is about the forecaster's own life, work or project (their haircut, their product launch); false if about the world at large.
@@ -98,7 +102,7 @@ For each forecast give:
 Domains:
 ${Object.entries(DOMAINS).map(([d, what]) => `- ${d}: ${what}`).join('\n')}
 
-Answer with JSON only: {"<number>": {"domain": "...", "own": false}, ...}, one entry per forecast, domain names spelled exactly.`;
+Answer with JSON only: {"<number>": {"domains": ["..."], "own": false}, ...}, one entry per forecast, domain names spelled exactly.`;
 
 /**
  * Sorts claims the ledger doesn't know yet, in batches, with Claude. Errors

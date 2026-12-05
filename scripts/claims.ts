@@ -72,7 +72,7 @@ export interface ExploreClaim {
   changed: boolean;
   outcome: string | null;
   brier: number | null;
-  /** The one domain it belongs to (src/topics.ts), as a list for older readers. */
+  /** One to three domains (src/topics.ts), the main one first. */
   topics: string[];
   /** About the forecaster's own life or work, not the world at large. */
   own: boolean;
@@ -321,7 +321,7 @@ async function main() {
   }
   const key = process.env.ANTHROPIC_API_KEY;
   if (key && TOPICS_AT) console.log(`topics: ${await classify(claims.map((c) => c.claim), ledger, key)} newly sorted`);
-  for (const c of claims) { const s = sortedFor(c.claim, ledger); c.topics = [s.domain]; c.own = s.own; }
+  for (const c of claims) { const s = sortedFor(c.claim, ledger); c.topics = s.domains; c.own = s.own; }
   if (TOPICS_AT) {
     const claimsSorted = Object.fromEntries(Object.keys(ledger).sort().map((k) => [k, ledger[k]]));
     await writeFile(TOPICS_AT, JSON.stringify({ taxonomy: TAXONOMY, claims: claimsSorted }, null, 1) + '\n');
