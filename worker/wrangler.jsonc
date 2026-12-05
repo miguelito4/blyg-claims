@@ -1,0 +1,18 @@
+// api.blyggi.com: the "add a link" endpoint (worker/index.ts).
+// Deploy from this folder: npx wrangler deploy. See worker/README.md.
+// No account id here: wrangler uses the account you're logged in to.
+{
+  "name": "blyggi-api",
+  "main": "index.ts",
+  "compatibility_date": "2026-11-01",
+  "routes": [{ "pattern": "api.blyggi.com", "custom_domain": true }],
+  "vars": {
+    "REPO": "miguelito4/blyg-claims",
+    "BRANCH": "main",
+    "ORIGINS": "https://blyggi.com,https://www.blyggi.com",
+    "SITE": "https://blyggi.com"
+  },
+  // Per visitor: at most 8 checks or adds a minute.
+  "ratelimits": [{ "name": "LIMITER", "namespace_id": "1001", "simple": { "limit": 8, "period": 60 } }],
+  "observability": { "enabled": true }
+}

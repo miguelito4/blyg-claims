@@ -8,6 +8,7 @@
 
 import { readFile, writeFile } from 'node:fs/promises';
 import { blocksIn, parseFeed, readSources, type Source } from '../src/sources.ts';
+import { formatSources } from '../src/submit.ts';
 
 /** The form's answers, from the issue body GitHub renders for an issue form. */
 export function parseIssue(body: string): { url: string; kind: 'feed' | 'page'; by?: string } | { error: string } {
@@ -52,7 +53,7 @@ async function main() {
   if (!n) return say(`No claim block found at ${asked.url}. Paste the block from blyggi.com/new into the post as a code block, then edit this issue.`);
   const number = Number(process.env.ISSUE_NUMBER);
   file.sources = [...(file.sources ?? []), { ...asked, added: new Date().toISOString().slice(0, 10), ...(Number.isFinite(number) ? { issue: number } : {}) }];
-  await writeFile('sources.json', JSON.stringify(file, null, 2) + '\n');
+  await writeFile('sources.json', formatSources(file));
   await writeFile('.added', '1');
   await say(`Added ${asked.url} (${asked.kind === 'feed' ? `${n} post${n === 1 ? '' : 's'} with claims so far` : 'claim found'}). It shows up on blyggi.com/explore after the next scan, dated from when the scan first sees it.`);
 }

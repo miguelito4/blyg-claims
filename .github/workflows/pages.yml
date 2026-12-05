@@ -30,6 +30,8 @@ jobs:
         env:
           SITE_URL: ${{ steps.pages.outputs.base_url }}
           BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          # Optional repository variable: a fork's own add-a-link service (worker/README.md).
+          SUBMIT_API: ${{ vars.SUBMIT_API }}
       - uses: actions/cache@v4
         with:
           path: .cache/scan

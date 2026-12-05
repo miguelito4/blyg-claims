@@ -6,6 +6,7 @@ import type { ClaimBlock } from '../extension/ui/core/types.ts';
 import { resolvesBy, type Check } from '../extension/ui/core/check.ts';
 import { PICKS, SHAPES, SOMETHING_ELSE, type Pick, type Shape } from '../extension/ui/core/shapes.ts';
 import { canRead, connect, disconnect, findBlyg, finishConnect, savedConnection, type Connection } from './oauth.ts';
+import { A, onAddClick, onAddInput, onAddSubmit, renderAdd } from './add.ts';
 import { listClaims, publishClaim, resolveClaim, type ForkOf, type MyClaim, type Published } from './studio.ts';
 import { checkAnswer, toResolution, describeOutcome, type Answer } from '../extension/ui/core/resolve.ts';
 import { shapeOf } from '../extension/ui/core/shapes.ts';
@@ -170,13 +171,13 @@ function forkWhat(): string {
 let reading: Reading | null = null;
 let readingState: 'idle' | 'loading' | 'none' | 'ok' = 'idle';
 let conn: Connection | null = savedConnection();
-/** Where a claim posted outside a blyg is handed to Blyggi: an issue form the scan's bot reads. */
-const SUBMIT = 'https://github.com/miguelito4/blyg-claims/issues/new?template=add-claim.yml';
 let blygInput = '';
 let notice: { kind: 'error' | 'ok'; text: string } | null = null;
 let published: Published | null = null;
 let busy = false;
-let view: 'new' | 'mine' | 'record' = 'new';
+let view: 'new' | 'add' | 'mine' | 'record' = 'new';
+/** Redraws whatever holds the add-a-link form: its own page, or the composer's last step. */
+const paint = () => (view === 'add' ? render() : refresh());
 let record: TrackRecord | null = null;
 let recordState: 'idle' | 'loading' | 'error' = 'idle';
 let recordInput = '';
@@ -442,11 +443,11 @@ function render(): void {
   const top = conn
     ? `<span class="dot"></span>${h(conn.origin.replace(/^https?:\/\//, ''))} <button type="button" class="link" data-disconnect>Disconnect</button>`
     : '';
-  const tabs = `<nav class="tabs" aria-label="Views"><button type="button" data-view="new" aria-pressed="${view === 'new'}">New claim</button>${conn ? `<button type="button" data-view="mine" aria-pressed="${view === 'mine'}">Your claims</button>` : ''}<button type="button" data-view="record" aria-pressed="${view === 'record'}">Track record</button></nav>`;
+  const tabs = `<nav class="tabs" aria-label="Views"><button type="button" data-view="new" aria-pressed="${view === 'new'}">New claim</button><button type="button" data-view="add" aria-pressed="${view === 'add'}">Add a link</button>${conn ? `<button type="button" data-view="mine" aria-pressed="${view === 'mine'}">Your claims</button>` : ''}<button type="button" data-view="record" aria-pressed="${view === 'record'}">Track record</button></nav>`;
   app.innerHTML = `<header><div class="brand">Blyggi</div><div class="conn">${top}</div></header>
     ${tabs}
     ${notice ? `<div class="notice ${notice.kind}" role="status">${notice.kind === 'ok' && published ? `${h(notice.text)} <a href="${h(published.url)}" target="_blank" rel="noopener">See it on your blyg ↗</a>` : h(notice.text)}</div>` : ''}
-    <main>${view === 'record' ? renderRecord() : view === 'mine' && conn ? renderMine() : `<div class="intro"><h1>Make a forecast anyone can check.</h1><p>Write it here, post it wherever you write, and Blyggi keeps score. This page keeps nothing.</p></div>
+    <main>${view === 'add' ? renderAdd(false) : view === 'record' ? renderRecord() : view === 'mine' && conn ? renderMine() : `<div class="intro"><h1>Make a forecast anyone can check.</h1><p>Write it here, post it wherever you write, and Blyggi keeps score. This page keeps nothing.</p></div>
     ${fork ? forkIntro() + forkWhat() + stepSure() + '<div id="derived"></div>' : stepKind() + (S.shape ? (S.premise ? stepPremise() : stepWhat()) + stepHow() + stepWhen() + stepSure() + stepCancel() + '<div id="derived"></div>' : '')}`}
     </main>`;
   if (view === 'new') refresh();
@@ -482,7 +483,7 @@ function refresh(): void {
         <div class="path"><b>Anywhere you write</b>
           <ol><li><button type="button" data-copy${stops.length ? ' disabled' : ''}>Copy the claim</button></li>
           <li>Paste it into a public post (your blog, Substack, a gist) and publish.</li>
-          <li><a href="${SUBMIT}" target="_blank" rel="noopener">Send Blyggi the link</a>. It counts from the day Blyggi first sees it.</li></ol></div>
+          <li>Paste the link here, and it counts from today.${renderAdd(true)}</li></ol></div>
         <div class="path"><b>On your blyg</b> <span class="pill">strongest</span>
           <p class="hint">Blyggi publishes it in one click and pins it with a content hash, so not even you can quietly change it. A blyg is a blog on <a href="https://blygger.org" target="_blank" rel="noopener">Blygger</a>, an open writing protocol.</p>
           <form data-connect class="connect"><input type="text" name="blyg" placeholder="your blyg, e.g. example.com/blyg" value="${h(blygInput)}" aria-label="Your blyg's address"><button type="submit">Connect</button></form></div>
@@ -690,6 +691,7 @@ function setOption(i: number, label: string): void {
 
 app.addEventListener('input', (e) => {
   const t = e.target as HTMLInputElement;
+  if (onAddInput(t)) return;
   if (t.dataset.r) {
     (R as Record<string, unknown>)[t.dataset.r] = t.value;
     const el = document.getElementById('r-problems');
@@ -710,6 +712,7 @@ app.addEventListener('input', (e) => {
 
 app.addEventListener('change', (e) => {
   const t = e.target as HTMLInputElement;
+  if (onAddInput(t)) return;
   if (t.dataset.set === 'shape') {
     // A premise is a yes-or-no claim with its own questions.
     S.premise = t.value === 'premise';
@@ -731,9 +734,10 @@ app.addEventListener('change', (e) => {
 app.addEventListener('click', async (e) => {
   const t = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null;
   if (!t || t.disabled) return;
+  if (await onAddClick(t, paint)) return;
   const d = t.dataset;
   if (d.view) {
-    view = d.view as 'new' | 'mine' | 'record';
+    view = d.view as 'new' | 'add' | 'mine' | 'record';
     notice = null;
     if (view === 'mine' && mine === null) return void loadMine();
     if (view === 'record' && !record && conn && !recordInput) return void showRecord(conn.origin.replace(/^https?:\/\//, ''));
@@ -831,7 +835,7 @@ app.addEventListener('click', async (e) => {
     const text = finalMarkdown();
     try {
       await navigator.clipboard.writeText(text);
-      notice = { kind: 'ok', text: conn ? 'Copied. Paste it into a new item on any blyg, publish, and pin that version.' : 'Copied. Paste it into a public post, publish, then send Blyggi the link (step 3).' };
+      notice = { kind: 'ok', text: conn ? 'Copied. Paste it into a new item on any blyg, publish, and pin that version.' : 'Copied. Paste it into a public post, publish it, then paste its link in step 3.' };
     } catch {
       S.showJson = true;
       notice = { kind: 'error', text: 'Your browser blocked copying. Select the text under "what gets published" and copy it.' };
@@ -859,6 +863,10 @@ app.addEventListener('click', async (e) => {
 
 app.addEventListener('submit', async (e) => {
   const form = e.target as HTMLFormElement;
+  if (form.matches('[data-add]')) {
+    e.preventDefault();
+    return void onAddSubmit(form, paint);
+  }
   if (form.matches('[data-record]')) {
     e.preventDefault();
     return void showRecord((form.elements.namedItem('blyg') as HTMLInputElement).value);
@@ -892,6 +900,11 @@ finishConnect()
     const params = new URLSearchParams(location.search);
     const shared = params.get('blyg');
     if (shared) return void showRecord(shared);
+    if (params.get('view') === 'add') {
+      view = 'add';
+      if (params.get('url')) A.url = params.get('url')!;
+      return render();
+    }
     startFrom(params);
     render();
     if (S.kind === 'data_series') void loadReading();

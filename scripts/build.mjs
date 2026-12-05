@@ -23,7 +23,7 @@ const OUT = '_site';
 // without a custom domain.
 const SITE = (process.env.SITE_URL || 'https://blyggi.com').replace(/\/+$/, '');
 const BASE = (process.env.BASE_PATH || '').replace(/\/+$/, '');
-const ROOTED = /(["'`(=])\/(app\/|new\/|explore\/|record\/|brand\/|claims\.json|favicon\.ico|site\.webmanifest)/g;
+const ROOTED = /(["'`(=])\/(app\/|new\/|add\/|explore\/|record\/|brand\/|claims\.json|favicon\.ico|site\.webmanifest)/g;
 const rebase = (text) => (BASE ? text.replace(ROOTED, `$1${BASE}/$2`) : text);
 const write = (path, text) => writeFile(path, rebase(text));
 // The composer lives at /app/. /new/ and the site root send people there
@@ -49,6 +49,7 @@ const PAGES = {
   home: { path: '/', title: 'Blyggi: say it, post it, get scored', desc: 'Make a forecast anyone can check. Post it wherever you write, and Blyggi keeps your track record in public, claim by claim.', image: 'og-home.png' },
   new: { path: '/new/', title: 'Make a claim · Blyggi', desc: 'Write a forecast in plain words. Blyggi makes it checkable; post it anywhere you write, or publish and pin it on your blyg.', image: 'og-new.png' },
   explore: { path: '/explore/', title: 'Explore claims · Blyggi', desc: 'Forecasts from blogs, newsletters and blygs: what people said, how sure they were, when it comes due and how it turned out.', image: 'og-explore.png' },
+  add: { path: '/add/', title: 'Add a forecast · Blyggi', desc: 'Made a forecast on your blog, newsletter or a gist? Paste the link. Blyggi finds it, dates it and keeps score. No account needed.', image: 'og-new.png' },
   record: { path: '/record/', title: 'Track record · Blyggi', desc: 'A forecaster\'s claims, scored when they resolve. Read from public files, so anyone can check it.', image: 'og-record.png' },
 };
 const esc = (t) => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -82,7 +83,12 @@ const withHead = (html, key, theme) => html
   .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${esc(PAGES[key].desc)}">`)
   .replace('</head>', `${head(key, theme)}\n</head>`);
 
-const html = (await readFile('web/index.html', 'utf8')).replace('./web/app.js', `./web/app.js?v=${VERSION}`).replace('./style.css', `./style.css?v=${VERSION}`);
+// The add-a-link service (worker/index.ts) and the repository its fallback
+// issue form lives in. A fork without its own service gets the issue form.
+const API = process.env.SUBMIT_API || (SITE === 'https://blyggi.com' ? 'https://api.blyggi.com' : '');
+const REPO = process.env.GITHUB_REPOSITORY || 'miguelito4/blyg-claims';
+const html = (await readFile('web/index.html', 'utf8')).replace('./web/app.js', `./web/app.js?v=${VERSION}`).replace('./style.css', `./style.css?v=${VERSION}`)
+  .replace('</head>', `<meta name="blyggi-api" content="${esc(API)}">\n<meta name="blyggi-repo" content="${esc(REPO)}">\n</head>`);
 await write(join(APP, 'index.html'), withHead(html, 'new', '#0B0B0A'));
 await copyFile('web/style.css', join(APP, 'style.css'));
 await write(join(OUT, 'index.html'), withHead(await readFile('web/landing.html', 'utf8'), 'home'));
@@ -96,7 +102,7 @@ const forward = (key, to) => `<!doctype html>
 <meta name="description" content="${esc(PAGES[key].desc)}">
 ${head(key, '#0B0B0A')}
 <meta http-equiv="refresh" content="0; url=${to}">
-<script>location.replace('${to}' + location.search + location.hash)</script>
+<script>location.replace('${to}' + ${to.includes('?') ? "location.search.replace(/^\\?/, '&')" : 'location.search'} + location.hash)</script>
 </head>
 <body><a href="${to}">${esc(PAGES[key].title)}</a></body>
 </html>`;
@@ -104,6 +110,8 @@ for (const key of ['new', 'record']) {
   await mkdir(join(OUT, key), { recursive: true });
   await write(join(OUT, key, 'index.html'), forward(key, '/app/'));
 }
+await mkdir(join(OUT, 'add'), { recursive: true });
+await write(join(OUT, 'add', 'index.html'), forward('add', '/app/?view=add'));
 await mkdir(join(OUT, 'brand'), { recursive: true });
 for (const name of await readdir('web/brand')) await copyFile(join('web/brand', name), join(OUT, 'brand', name));
 await copyFile('web/favicon.ico', join(OUT, 'favicon.ico'));

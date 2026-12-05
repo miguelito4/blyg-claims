@@ -74,3 +74,8 @@ The composer (`/new/`) publishes to the writer's own blyg through Blygger Studio
 - **Your name on it.** The site is branded Blyggi. Titles and descriptions are in `scripts/build.mjs` (`PAGES`) and the pages in `web/`; the submission replies are in `scripts/add-source.ts`.
 - **Locally.** `npm test`, then `npm run serve` to build and serve the site at http://localhost:8000 (put a `claims.json` from the ledger branch in `_site/` to see data). `node scripts/claims.ts _site/claims.json` runs a scan.
 - **No site at all.** `npx github:miguelito4/blyg-claims score <url>` scores a blyg, a feed or a page from the command line.
+
+## Optional: the "Add a link" service
+
+blyggi.com lets anyone add a post by pasting its link, with no account. That's a small Cloudflare Worker in [`worker/`](worker/README.md). It is optional: without it, your site's "Add a link" sends people to your repository's issue form, which does the same job for anyone with a GitHub account.
+
