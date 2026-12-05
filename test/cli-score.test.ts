@@ -180,3 +180,18 @@ test('run: --seen reads a ledger file and never writes to it', async () => {
   const { readFile } = await import('node:fs/promises');
   assert.equal(await readFile(file, 'utf8'), '{}');
 });
+
+test('score: the hackathon claim as resolved on caseyjr.org (v2, 2026-11-29), scored from pinned v1', async () => {
+  const dir = new URL('./fixtures/live/caseyjr-resolved/', import.meta.url);
+  const r = await score(`${CASEYJR}t/08sexhmqfwe8w9tk7n47gndcdf/`, ctx(fixtureFetch(CASEYJR, dir)));
+  assert.equal(r.claims.length, 1);
+  const c = r.claims[0];
+  assert.equal(c.status, 'resolved');
+  assert.equal(c.outcome, 'Yes');
+  assert.equal(c.pinnedVersion, 1);
+  assert.equal(c.hashOk, true);
+  assert.equal(c.changed, false);
+  // p = 0.85, outcome yes: (0.85 − 1)² = 0.0225.
+  assert.ok(Math.abs(c.brier! - 0.0225) < 1e-12);
+  assert.deepEqual(r.counts, { claims: 1, pinned: 1, open: 0, due: 0, resolved: 1, void: 0, record: 0, withdrawn: 0 });
+});

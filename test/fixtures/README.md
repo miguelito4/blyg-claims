@@ -10,3 +10,5 @@
 Only the three claim items' documents are captured; the index lists all 93 items. Tests serve these files through a fake `fetch`, so nothing touches the network.
 
 `live/venkateshrao/` (captured 2026-11-21): the manifest and `32c0npw…`, the first claim on a blyg other than caseyjr.org/blyg. A thread, v2, not pinned, unlabeled fence, `criteria` "Consensus of mathematics community" (a judgment oracle), and a comment arguing against forcing every claim into one binary-probability shape.
+
+`live/caseyjr-resolved/` (captured 2026-12-05): `08sexhm…` after it was resolved. v1 (the claim, pinned 2026-11-20) and v2 (adds the resolution, "Resolved: Yes (Blyggi)", pinned 2026-11-29), with the live manifest. The index is the live one filtered to this item. Every `content_hash` matches.
