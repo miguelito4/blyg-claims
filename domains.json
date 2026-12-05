@@ -1,14 +1,53 @@
 {
- "an open-weights model matches the best closed model of 2025-12-19 by 2027-06-19": {},
- "at least two blygs besides caseyjr.org/blyg publish a claim block by the end of the hackathon": {},
- "by january 1st 2028, ai coding is going to bring more normies into the terminal than programmers out of the terminal and into guis.": {},
- "dormouse.sh will sell-out of the $50/year tier of founding discounts by january 1st 2027.": {},
- "i am going to open payments on dormouse.sh and publish v2.1.0 before the end of the day pst november 30th": {},
- "i get a haircut by next friday": {},
- "people get pets en mass in 2027, and at least two think-pieces in atlantic, nymag, new yorker, etc about the phenomenon directly drawing a parallel to the early pandemic pet thing (where people all seemed to get pets early in the pandemic) (and all of this is because of ai feelings as people realize how crazy ai is)": {},
- "real median weekly earnings of us professional workers (leu0254530200q / cpiaucsl) are at least 10% below the q2 2026 level by q4 2030": {},
- "the next bond movie makes over $1b at the box office (worldwide)": {},
- "the riemann hypothesis proof by ai will check out while the human proof that was rushed out today will prove to have a flaw": {},
- "the sun will come up tomorrow": {},
- "university of alabama will win this year's iron bowl": {}
+ "taxonomy": 2,
+ "claims": {
+  "an open-weights model matches the best closed model of 2025-12-19 by 2027-06-19": {
+   "domain": "Technology & AI",
+   "own": false
+  },
+  "at least two blygs besides caseyjr.org/blyg publish a claim block by the end of the hackathon": {
+   "domain": "Technology & AI",
+   "own": false
+  },
+  "by january 1st 2028, ai coding is going to bring more normies into the terminal than programmers out of the terminal and into guis.": {
+   "domain": "Technology & AI",
+   "own": false
+  },
+  "dormouse.sh will sell-out of the $50/year tier of founding discounts by january 1st 2027.": {
+   "domain": "Technology & AI",
+   "own": true
+  },
+  "i am going to open payments on dormouse.sh and publish v2.1.0 before the end of the day pst november 30th": {
+   "domain": "Technology & AI",
+   "own": true
+  },
+  "i get a haircut by next friday": {
+   "domain": "Society & culture",
+   "own": true
+  },
+  "people get pets en mass in 2027, and at least two think-pieces in atlantic, nymag, new yorker, etc about the phenomenon directly drawing a parallel to the early pandemic pet thing (where people all seemed to get pets early in the pandemic) (and all of this is because of ai feelings as people realize how crazy ai is)": {
+   "domain": "Society & culture",
+   "own": false
+  },
+  "real median weekly earnings of us professional workers (leu0254530200q / cpiaucsl) are at least 10% below the q2 2026 level by q4 2030": {
+   "domain": "Economy & finance",
+   "own": false
+  },
+  "the next bond movie makes over $1b at the box office (worldwide)": {
+   "domain": "Society & culture",
+   "own": false
+  },
+  "the riemann hypothesis proof by ai will check out while the human proof that was rushed out today will prove to have a flaw": {
+   "domain": "Science & math",
+   "own": false
+  },
+  "the sun will come up tomorrow": {
+   "domain": "Science & math",
+   "own": false
+  },
+  "university of alabama will win this year's iron bowl": {
+   "domain": "Sports & games",
+   "own": false
+  }
+ }
 }
